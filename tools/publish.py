@@ -52,6 +52,8 @@ STATUS_FILE = os.path.join(ROOT, "data", "status.json")
 CONFIG_FILE = os.path.join(TOOLS, "publish_config.json")
 LAST_PUBLISH_FILE = os.path.join(TOOLS, "last_publish.json")
 
+NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0) if os.name == "nt" else 0  # без мелькающих окон консоли из pythonw
+
 DEFAULT_SITE_URL = "https://vittpikun-cloud.github.io/"
 DEFAULT_REPO = "vittpikun-cloud/vittpikun-cloud.github.io"
 DEFAULT_WORKFLOW = "sync.yml"
@@ -251,7 +253,7 @@ def gh_token():
         if v and v.strip():
             return v.strip()
     try:
-        p = subprocess.run(["gh", "auth", "token"], stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=10)
+        p = subprocess.run(["gh", "auth", "token"], stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=10, creationflags=NO_WINDOW)
         if p.returncode == 0:
             tok = p.stdout.decode("utf-8", "replace").strip()
             if tok:
@@ -269,7 +271,7 @@ def curl_json(method, url, token, body=None, timeout=30):
     if body is not None:
         payload = json.dumps(body).encode("utf-8")
         cmd += ["-H", "Content-Type: application/json", "--data-binary", "@-"]
-    p = subprocess.run(cmd, input=payload if payload is not None else b"", stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+    p = subprocess.run(cmd, input=payload if payload is not None else b"", stdout=subprocess.PIPE, stderr=subprocess.PIPE, creationflags=NO_WINDOW)
     return p.stdout.decode("utf-8", "replace").strip()
 
 
@@ -351,7 +353,7 @@ def cf_request(method, url, headers=None, json_body=None, data=None, ctype=None,
         cmd = list(cmd_base)
         if payload is not None:
             cmd += ["--data-binary", "@-"]
-        p = subprocess.run(cmd, input=payload, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+        p = subprocess.run(cmd, input=payload, stdout=subprocess.PIPE, stderr=subprocess.PIPE, creationflags=NO_WINDOW)
         txt = p.stdout.decode("utf-8", "replace").strip()
         if not txt:
             last = p.stderr.decode("utf-8", "replace").strip() or "пустой ответ"

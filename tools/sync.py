@@ -41,6 +41,8 @@ SOS_PRODUCTS_API = "https://sosedi.by/local/api/getListProducts.php"
 LEAFLET_DIR = os.path.join(ROOT, "data", "leaflets")
 UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
 CURL = "curl.exe" if os.name == "nt" else "curl"  # Windows 10+ и Linux-раннеры GitHub Actions
+# без этого окна консоли мелькали бы при каждом вызове curl из pythonw (задача Планировщика)
+NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0) if os.name == "nt" else 0
 STORE = {"id": "9cc37669-3afd-43cf-a2e8-f9fcc5e922b3", "title": "Грошык", "address": "Гомель, пр-т Октября, 26"}
 
 WEIGHTED_CATS = {102, 100, 131}       # овощи/фрукты, мясо/рыба/колбасы, рыба/соленья — тут 1 кг обычно весовой
@@ -69,7 +71,7 @@ def curl_call(method, data=None, timeout=40, retries=3):
             p = subprocess.run([CURL, "-s", "--max-time", str(timeout), "-X", "POST", GW_URL,
                                 "-H", "Content-Type: application/json; charset=utf-8",
                                 "-H", "Accept: application/json", "--data-binary", "@-"],
-                               input=payload, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+                               input=payload, stdout=subprocess.PIPE, stderr=subprocess.PIPE, creationflags=NO_WINDOW)
             txt = p.stdout.decode("utf-8", "replace").strip()
             if not txt:
                 last_err = "empty response"
@@ -238,7 +240,7 @@ def fetch_url(url, timeout=40, retries=2):
     for attempt in range(retries):
         p = subprocess.run([CURL, "-s", "-L", "--compressed", "--max-time", str(timeout), "-A",
                             "Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/131.0 Safari/537.36", url],
-                           stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+                           stdout=subprocess.PIPE, stderr=subprocess.PIPE, creationflags=NO_WINDOW)
         raw = p.stdout
         if raw:
             head = raw[:3000]
@@ -388,7 +390,7 @@ def fetch_bytes(url, timeout=60, retries=2):
     last_err = None
     for attempt in range(retries):
         p = subprocess.run([CURL, "-s", "-L", "--compressed", "--max-time", str(timeout), "-A", UA, url],
-                           stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+                           stdout=subprocess.PIPE, stderr=subprocess.PIPE, creationflags=NO_WINDOW)
         if p.stdout:
             return p.stdout
         last_err = "empty response"
@@ -404,7 +406,7 @@ def curl_post_json(url, body, timeout=40, retries=2):
                             "-H", "Content-Type: application/json", "-H", "Accept: application/json",
                             "-H", "X-Requested-With: XMLHttpRequest", "-H", "Origin: https://sosedi.by",
                             "-H", "Referer: https://sosedi.by/sales/", "--data-binary", "@-"],
-                           input=payload, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+                           input=payload, stdout=subprocess.PIPE, stderr=subprocess.PIPE, creationflags=NO_WINDOW)
         txt = p.stdout.decode("utf-8", "replace").strip()
         if txt:
             try:
