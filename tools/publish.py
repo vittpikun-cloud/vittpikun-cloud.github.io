@@ -435,7 +435,8 @@ def main():
 
     log("  [1/5] Проект Pages…")
     project = ensure_project(cfg)
-    log(f"      проект: {project.get('name')} · поддомен: {project.get('subdomain')}.pages.dev")
+    sub = project.get("subdomain") or f"{cfg['project_name']}.pages.dev"
+    log(f"      проект: {project.get('name')} · адрес: https://{sub}")
 
     log("  [2/5] Токен загрузки…")
     acc, proj = cfg["account_id"], cfg["project_name"]
