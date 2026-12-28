@@ -353,6 +353,35 @@ def save_coupons_cache(coupons):
         pass
 
 
+KOP_CACHE_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "kop_cache.json")
+
+
+def save_kop_cache(kop):
+    """Небольшой кэш акций Копеечки (без картинок) — ПК коммитит его в репозиторий,
+    чтобы облако могло оставить прошлые акции, если kopeechka.by не отдал страницу."""
+    try:
+        tmp = KOP_CACHE_FILE + ".tmp"
+        with open(tmp, "w", encoding="utf-8", newline="\n") as f:
+            json.dump(kop, f, ensure_ascii=False, separators=(",", ":"))
+        os.replace(tmp, KOP_CACHE_FILE)
+    except OSError:
+        pass
+
+
+def load_prev_partners():
+    """Прошлые partners: из data/catalog.js, плюс более свежий kop_cache.json (если есть)."""
+    prev = (load_prev_data() or {}).get("partners") or {}
+    if os.path.isfile(KOP_CACHE_FILE):
+        try:
+            d = json.load(open(KOP_CACHE_FILE, encoding="utf-8"))
+            if d.get("promos"):
+                prev = dict(prev)
+                prev["kopeechka"] = d
+        except Exception:
+            pass
+    return prev
+
+
 # ------------------------------------------------------------------ акции Копеечки и Соседей
 def fetch_bytes(url, timeout=60, retries=2):
     """GET через curl.exe, возвращает сырые байты."""
@@ -455,25 +484,37 @@ def sos_initial(html_txt, comp):
 
 
 def fetch_kopeechka(prev_kop):
-    """Акции и акционная листовка Копеечки (kopeechka.by/promotions/). Листовка рендерится в JPG через pymupdf."""
-    h = fetch_url(KOP_PROMO_URL)
-    leaflet = {"title": "Акционная листовка", "period": "", "pdf": None, "pages": []}
-    # верхний блок с листовкой
-    seg = h[h.find('class="action__tile"'):]
-    seg = seg[:seg.find("Другие акции")] if "Другие акции" in seg else seg[:6000]
-    mp = re.search(r"<p[^>]*>(.*?)</p>", seg, re.S)
-    if mp:
-        leaflet["period"] = strip_tags(mp.group(1))
-    # PDF листовки
+    """Акции и акционная листовка Копеечки (kopeechka.by/promotions/). Листовка рендерится в JPG через pymupdf.
+    Если сайт отдал заглушку/пустую страницу (бывает с зарубежных IP), остаются прошлые акции и данные листовки."""
+    prev_kop = prev_kop or {}
+    prev_leaf = prev_kop.get("leaflet") or {}
+    prev_leaf_period = prev_leaf.get("period") or ""
     try:
-        lh = fetch_url(KOP_LEAFLET_URL)
-        m = re.search(r'href="(/upload/iblock/[^"]+\.pdf)"', lh)
-        if m:
-            leaflet["pdf"] = "https://kopeechka.by" + m.group(1)
-    except Exception:
-        pass
+        h = fetch_url(KOP_PROMO_URL)
+    except Exception as e:  # noqa
+        log(f"      Копеечка: страница акций недоступна ({e}); беру прошлые данные")
+        h = ""
+    leaflet = {"title": prev_leaf.get("title") or "Акционная листовка", "period": prev_leaf_period,
+               "pdf": prev_leaf.get("pdf"), "pages": []}
+    # верхний блок с листовкой
+    if h:
+        seg = h[h.find('class="action__tile"'):]
+        seg = seg[:seg.find("Другие акции")] if "Другие акции" in seg else seg[:6000]
+        mp = re.search(r"<p[^>]*>(.*?)</p>", seg, re.S)
+        if mp:
+            period = strip_tags(mp.group(1))
+            if period:
+                leaflet["period"] = period
+        # PDF листовки
+        try:
+            lh = fetch_url(KOP_LEAFLET_URL)
+            m = re.search(r'href="(/upload/iblock/[^"]+\.pdf)"', lh)
+            if m:
+                leaflet["pdf"] = "https://kopeechka.by" + m.group(1)
+        except Exception:
+            pass
     # страницы листовки
-    prev_pages = (prev_kop or {}).get("leaflet", {}).get("pages") or []
+    prev_pages = prev_leaf.get("pages") or []
     if leaflet["pdf"]:
         try:
             pdf_bytes = fetch_bytes(leaflet["pdf"])
@@ -527,6 +568,10 @@ def fetch_kopeechka(prev_kop):
             "image": ("https://kopeechka.by" + img.group(1)) if img and img.group(1).startswith("/") else (img.group(1) if img else None),
             "href": full_href,
         })
+    prev_promos = prev_kop.get("promos") or []
+    if not promos and prev_promos:
+        log(f"      Копеечка: на странице 0 акций (получено {len(h)} символов: {h[:80]!r}); оставляю прошлые: {len(prev_promos)}")
+        promos = prev_promos
     return {"source": KOP_PROMO_URL, "leaflet": leaflet, "promos": promos}
 
 
@@ -726,7 +771,8 @@ def main():
         if not prev_data:
             log("ОШИБКА: прошлый data/catalog.js не найден или не читается — сначала запусти полную синхронизацию.")
             sys.exit(1)
-        prev_data["partners"] = refresh_partners(prev_data.get("partners") or {}, now)
+        prev_data["partners"] = refresh_partners(load_prev_partners(), now)
+        save_kop_cache(prev_data["partners"].get("kopeechka") or {})
         js = "window.GROSHYK_DATA = " + json.dumps(prev_data, ensure_ascii=False, separators=(",", ":")) + ";\n"
         save_json_atomic(DATA_FILE, js)
         log("")
@@ -965,8 +1011,8 @@ def main():
 
     # 6. акции Копеечки и Соседей
     log("[6/6] Акции Копеечки и Соседей…")
-    prev_data = load_prev_data()
-    partners = refresh_partners(prev_data.get("partners") or {}, now)
+    partners = refresh_partners(load_prev_partners(), now)
+    save_kop_cache(partners.get("kopeechka") or {})
 
     data = {
         "meta": {
