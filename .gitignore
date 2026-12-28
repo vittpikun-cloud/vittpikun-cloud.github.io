@@ -1,0 +1,11 @@
+# секреты и локальные служебные файлы
+tools/publish_config.json
+tools/auto_publish.log
+tools/auto_publish.log.old
+tools/server.log
+tools/last_sync.json
+tools/last_publish.json
+tools/__pycache__/
+data/status.json
+*.tmp
+__pycache__/

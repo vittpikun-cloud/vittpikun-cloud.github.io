@@ -1,0 +1,43 @@
+name: Groshyk — облачное обновление и публикация
+
+on:
+  schedule:
+    # каждые 4 часа (время UTC); при желании можно поменять интервал
+    - cron: '17 */4 * * *'
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+
+concurrency:
+  group: groshyk-sync
+  cancel-in-progress: false
+
+jobs:
+  update-and-publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Установить pymupdf (рендер страниц листовки Копеечки)
+        run: pip install --disable-pip-version-check pymupdf
+
+      - name: Кэш карточек товаров
+        uses: actions/cache@v4
+        with:
+          path: tools/details_cache.json
+          key: details-cache-${{ github.run_id }}
+          restore-keys: |
+            details-cache-
+
+      - name: Синк + публикация на Cloudflare Pages
+        env:
+          CF_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID }}
+          CF_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
+          CF_PAGES_PROJECT: groshyk-gomel
+        run: python tools/auto_publish.py --trigger CLOUD

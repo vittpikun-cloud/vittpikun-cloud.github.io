@@ -1,0 +1,438 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Грошык · пр-т Октября, 26 — каталог, калькулятор, меню</title>
+<meta name="description" content="Каталог «Грошык» (Гомель, пр-т Октября, 26), купоны, акции Копеечки и Соседей, калькулятор, корзина и новогоднее меню.">
+<meta name="theme-color" content="#0e1116">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Грошык">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23ffbe2e'/%3E%3Ctext x='32' y='45' font-family='Arial' font-weight='700' font-size='36' text-anchor='middle' fill='%23141a21'%3EГ%3C/text%3E%3C/svg%3E">
+<link rel="stylesheet" href="assets/styles.css">
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7" fill="none" stroke="currentColor" stroke-width="2"/><path d="M20 20l-3.8-3.8" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
+    <symbol id="i-calc" viewBox="0 0 24 24"><rect x="4" y="2.5" width="16" height="19" rx="3" fill="none" stroke="currentColor" stroke-width="1.8"/><rect x="7.5" y="6" width="9" height="3.5" rx="1" fill="none" stroke="currentColor" stroke-width="1.6"/><circle cx="8.5" cy="13.5" r="1.1" fill="currentColor"/><circle cx="12" cy="13.5" r="1.1" fill="currentColor"/><circle cx="15.5" cy="13.5" r="1.1" fill="currentColor"/><circle cx="8.5" cy="17.5" r="1.1" fill="currentColor"/><circle cx="12" cy="17.5" r="1.1" fill="currentColor"/><circle cx="15.5" cy="17.5" r="1.1" fill="currentColor"/></symbol>
+    <symbol id="i-cart" viewBox="0 0 24 24"><path d="M3 4h2.2l2.3 11.2a1.6 1.6 0 0 0 1.6 1.3h8.6a1.6 1.6 0 0 0 1.6-1.2L21 8H6.4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/><circle cx="10" cy="20" r="1.4" fill="currentColor"/><circle cx="17" cy="20" r="1.4" fill="currentColor"/></symbol>
+    <symbol id="i-close" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
+    <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></symbol>
+    <symbol id="i-minus" viewBox="0 0 24 24"><path d="M5 12h14" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></symbol>
+    <symbol id="i-trash" viewBox="0 0 24 24"><path d="M4 7h16M9 7V5h6v2M7 7l1 13h8l1-13M10 11v6M14 11v6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
+    <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M12 11v6" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><circle cx="12" cy="7.5" r="1.2" fill="currentColor"/></symbol>
+    <symbol id="i-print" viewBox="0 0 24 24"><path d="M7 8V3.5h10V8M7 17H4.5v-7.5h15V17H17M7 14h10v6.5H7z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></symbol>
+    <symbol id="i-copy" viewBox="0 0 24 24"><rect x="8.5" y="8.5" width="11.5" height="12" rx="2" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M15.5 8.5V6a1.5 1.5 0 0 0-1.5-1.5H5.5A1.5 1.5 0 0 0 4 6v8.5A1.5 1.5 0 0 0 5.5 16h3" fill="none" stroke="currentColor" stroke-width="1.7"/></symbol>
+    <symbol id="i-chev" viewBox="0 0 24 24"><path d="M8 10l4 4 4-4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-bolt" viewBox="0 0 24 24"><path d="M13 2L5 13.5h6L10 22l9-12h-6.5z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></symbol>
+    <symbol id="i-basket" viewBox="0 0 24 24"><path d="M4 10h16l-1.6 8.2a2 2 0 0 1-2 1.6H7.6a2 2 0 0 1-2-1.6z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M8.5 10L11 4.5M15.5 10L13 4.5M9.5 14v3M14.5 14v3" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></symbol>
+    <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M12 7v5.3l3.4 2" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></symbol>
+    <symbol id="i-ticket" viewBox="0 0 24 24"><path d="M3 8.5A2.5 2.5 0 0 1 5.5 6h13A2.5 2.5 0 0 1 21 8.5v1.6a1.9 1.9 0 0 0 0 3.8v1.6a2.5 2.5 0 0 1-2.5 2.5h-13A2.5 2.5 0 0 1 3 15.5v-1.6a1.9 1.9 0 0 0 0-3.8z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M14.6 6.6v2M14.6 11v2M14.6 15.4v2" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></symbol>
+    <symbol id="i-tag" viewBox="0 0 24 24"><path d="M3.5 12.2V4.5a1 1 0 0 1 1-1h7.7a2 2 0 0 1 1.4.6l7.2 7.2a2 2 0 0 1 0 2.8l-7.2 7.2a2 2 0 0 1-2.8 0l-7.2-7.2a2 2 0 0 1-.1-.9z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><circle cx="8.2" cy="8.2" r="1.5" fill="currentColor"/></symbol>
+    <symbol id="i-shop" viewBox="0 0 24 24"><path d="M4 9.5L5.5 4h13L20 9.5M4 9.5v10h16v-10M4 9.5a2.7 2.7 0 0 0 5.3 0 2.7 2.7 0 0 0 5.4 0 2.7 2.7 0 0 0 5.3 0M9.5 19.5v-5h5v5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/></symbol>
+    <symbol id="i-ext" viewBox="0 0 24 24"><path d="M9 5h10v10M19 5l-9 9M14 19H5V10" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-left" viewBox="0 0 24 24"><path d="M14.5 5.5L8 12l6.5 6.5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-right" viewBox="0 0 24 24"><path d="M9.5 5.5L16 12l-6.5 6.5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M20 11a8 8 0 0 0-14.6-4.2M4 4.5v4h4M4 13a8 8 0 0 0 14.6 4.2M20 19.5v-4h-4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  </defs>
+</svg>
+
+<header class="topbar">
+  <div class="wrap topbar-in">
+    <div class="brand">
+      <div class="brand-mark" aria-hidden="true">Г</div>
+      <div class="brand-text">
+        <div class="brand-name">Грошык <span class="brand-tag">свой каталог</span></div>
+        <div class="brand-sub">Гомель · пр-т Октября, 26 · цены из приложения «Мой Грошык»</div>
+      </div>
+    </div>
+    <div class="top-right">
+      <button class="update-pill" id="btn-update" type="button" hidden title="На сайте появились новые данные — нажми, чтобы загрузить их"><span class="up-dot"></span>Есть обновление</button>
+      <div class="data-status" id="data-status" title="Когда последний раз обновлялся каталог">
+        <span class="dot"></span><span id="data-status-text">Каталог загружается…</span><span class="pub-txt" id="data-published" hidden></span>
+      </div>
+      <button class="icon-btn" id="btn-refresh" type="button" hidden title="Обновить данные и опубликовать сайт (локальный сервер на этом ПК)" aria-label="Обновить данные"><svg class="ic"><use href="#i-refresh"/></svg></button>
+      <button class="icon-btn" id="btn-help" title="Как обновить цены" aria-label="Как обновить цены"><svg class="ic"><use href="#i-info"/></svg></button>
+    </div>
+  </div>
+  <nav class="wrap tabs" id="tabs" aria-label="Разделы">
+    <button class="tab active" data-view="catalog"><svg class="ic"><use href="#i-basket"/></svg> Каталог</button>
+    <button class="tab" data-view="coupons"><svg class="ic"><use href="#i-ticket"/></svg> Купоны <span class="tab-badge" id="coupon-badge" hidden>0</span></button>
+    <button class="tab" data-view="kopeechka"><svg class="ic"><use href="#i-tag"/></svg> Копеечка</button>
+    <button class="tab" data-view="sosedi"><svg class="ic"><use href="#i-shop"/></svg> Соседи</button>
+    <button class="tab" data-view="calc"><svg class="ic"><use href="#i-calc"/></svg> Калькулятор</button>
+    <button class="tab" data-view="cart"><svg class="ic"><use href="#i-cart"/></svg> Корзина <span class="tab-badge" id="cart-badge" hidden>0</span></button>
+    <button class="tab" data-view="menu"><svg class="ic"><use href="#i-bolt"/></svg> Новогоднее меню</button>
+  </nav>
+</header>
+
+<main class="wrap" id="main">
+
+  <!-- ================= КАТАЛОГ ================= -->
+  <section class="view active" id="view-catalog">
+    <div class="catalog-layout">
+      <aside class="sidebar">
+        <div class="panel">
+          <div class="panel-title">Категории</div>
+          <div id="cat-tree" class="cat-tree"></div>
+        </div>
+        <div class="panel">
+          <div class="panel-title">Фильтры</div>
+          <label class="switch-row">
+            <input type="checkbox" id="f-promo">
+            <span class="switch"></span>
+            <span>Только по акции</span>
+          </label>
+          <div class="seg-label">Тип товара</div>
+          <div class="segmented" id="f-type">
+            <button data-type="all" class="active">Все</button>
+            <button data-type="pcs">Штучные</button>
+            <button data-type="kg">За кг</button>
+          </div>
+          <label class="switch-row">
+            <input type="checkbox" id="f-discount">
+            <span class="switch"></span>
+            <span>Подешевели с прошлой загрузки</span>
+          </label>
+          <button class="link-btn" id="btn-reset-filters">Сбросить фильтры</button>
+        </div>
+        <div class="panel stats-panel" id="catalog-stats"></div>
+      </aside>
+
+      <div class="catalog-main">
+        <div class="toolbar">
+          <div class="search-box">
+            <svg class="ic"><use href="#i-search"/></svg>
+            <input type="search" id="search" placeholder="Что ищем? Например: курица, молоко, туалетная бумага…" autocomplete="off">
+            <button class="search-clear" id="search-clear" hidden aria-label="Очистить"><svg class="ic"><use href="#i-close"/></svg></button>
+          </div>
+          <select id="sort" class="select" title="Сортировка">
+            <option value="relevance">Как в каталоге</option>
+            <option value="price-asc">Сначала дешёвые</option>
+            <option value="price-desc">Сначала дорогие</option>
+            <option value="kg-asc">По цене за кг ↑</option>
+            <option value="kg-desc">По цене за кг ↓</option>
+            <option value="name">По названию</option>
+          </select>
+        </div>
+        <div class="chips-row" id="active-chips"></div>
+        <div class="result-line"><span id="result-count"></span><span class="muted" id="result-hint"></span></div>
+        <div class="grid" id="product-grid"></div>
+        <div class="empty" id="catalog-empty" hidden>
+          <div class="empty-title">Ничего не нашлось</div>
+          <div class="empty-sub">Попробуй изменить запрос или сбросить фильтры.</div>
+          <button class="btn" id="btn-empty-reset">Сбросить фильтры</button>
+        </div>
+        <div class="load-more-wrap" id="load-more-wrap" hidden><button class="btn ghost" id="btn-load-more">Показать ещё</button></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= КУПОНЫ ================= -->
+  <section class="view" id="view-coupons">
+    <div class="panel coupons-head">
+      <div class="coupons-head-main">
+        <div class="panel-title big">Купоны «Мой Грошык»</div>
+        <div class="panel-sub" id="coupons-period">Загружаем купоны…</div>
+        <div class="coupons-how">
+          <p><b>Как пользоваться:</b> активируй купон в приложении «Мой Грошык» в разделе «Купоны и промокоды», на кассе покажи QR-код с экрана телефона или карту «Мой Грошык» — скидка применится к чеку.</p>
+          <p>Скидка не суммируется с другими скидками на этот же товар. Список на сайте обновляется каждые две недели; сюда купоны подтягиваются при каждом запуске <b>update.bat</b> со страницы groshyk.by/coupon.</p>
+        </div>
+      </div>
+      <div class="coupons-meta" id="coupons-meta"></div>
+    </div>
+    <div class="coupon-grid" id="coupon-grid"></div>
+    <div class="empty" id="coupons-empty" hidden>
+      <div class="empty-title">Купонов сейчас нет</div>
+      <div class="empty-sub">Загляни позже или запусти update.bat — купоны подтягиваются со страницы groshyk.by/coupon/.</div>
+    </div>
+  </section>
+
+  <!-- ================= КОПЕЕЧКА ================= -->
+  <section class="view" id="view-kopeechka">
+    <div class="panel partner-head">
+      <div class="partner-head-main">
+        <div class="partner-title-row">
+          <span class="partner-logo kop">К</span>
+          <div>
+            <div class="panel-title big">Копеечка — акции и листовка</div>
+            <div class="partner-sub">Гомель · пр-т Октября, 67 и 95А · онлайн-каталога с ценами у сети нет, поэтому здесь акции и акционная листовка с сайта kopeechka.by</div>
+          </div>
+        </div>
+      </div>
+      <div class="partner-meta" id="kop-meta"></div>
+    </div>
+    <div class="p-section">
+      <div class="p-section-head">
+        <div>
+          <h2>Акционная листовка</h2>
+          <div class="p-section-sub" id="kop-leaflet-period">…</div>
+        </div>
+        <div id="kop-leaflet-actions"></div>
+      </div>
+      <div class="leaflet-grid" id="kop-leaflet-pages"></div>
+    </div>
+    <div class="p-section">
+      <div class="p-section-head">
+        <div>
+          <h2>Акции Копеечки</h2>
+          <div class="p-section-sub">специальные предложения, игры и купоны партнёров с сайта kopeechka.by/promotions</div>
+        </div>
+      </div>
+      <div class="promo-grid" id="kop-promos"></div>
+    </div>
+  </section>
+
+  <!-- ================= СОСЕДИ ================= -->
+  <section class="view" id="view-sosedi">
+    <div class="panel partner-head">
+      <div class="partner-head-main">
+        <div class="partner-title-row">
+          <span class="partner-logo sos">С</span>
+          <div>
+            <div class="panel-title big">Соседи — акции, купоны и акционный каталог</div>
+            <div class="partner-sub">Гомель · пр-т Октября, 41 · акции, купоны и товары по акционным ценам с сайта sosedi.by</div>
+          </div>
+        </div>
+      </div>
+      <div class="partner-meta" id="sos-meta"></div>
+    </div>
+    <div class="p-section">
+      <div class="p-section-head">
+        <div>
+          <h2>Купоны и промокоды</h2>
+          <div class="p-section-sub">активируются в мобильном приложении «Соседи» (раздел «Купоны» / «Промокоды»), там же показывается карта «Купилка»</div>
+        </div>
+      </div>
+      <div class="sos-coupons" id="sos-coupons"></div>
+    </div>
+    <div class="p-section">
+      <div class="p-section-head">
+        <div>
+          <h2>Акции Соседей</h2>
+          <div class="p-section-sub">скидки, комбо, игры и предложения партнёров</div>
+        </div>
+        <label class="switch-row" style="margin:0"><input type="checkbox" id="sos-show-old"><span class="switch"></span><span>Показать завершённые</span></label>
+      </div>
+      <div class="fchips" id="sos-stock-filter"></div>
+      <div class="promo-grid" id="sos-stock"></div>
+    </div>
+    <div class="p-section">
+      <div class="p-section-head">
+        <div>
+          <h2>Акционный каталог Соседей</h2>
+          <div class="p-section-sub" id="sos-cat-sub">…</div>
+        </div>
+      </div>
+      <div class="sos-toolbar">
+        <div class="search-box">
+          <svg class="ic"><use href="#i-search"/></svg>
+          <input type="search" id="sos-cat-q" placeholder="Поиск по акционным товарам: колбаса, сыр, торт…" autocomplete="off">
+        </div>
+      </div>
+      <div class="fchips" id="sos-cat-menus"></div>
+      <div class="result-line"><span id="sos-cat-count"></span></div>
+      <div class="sos-grid" id="sos-cat-grid"></div>
+      <div class="empty" id="sos-cat-empty" hidden>
+        <div class="empty-title">Ничего не нашлось</div>
+        <div class="empty-sub">Попробуй другой запрос или сбрось фильтр акции.</div>
+      </div>
+      <div class="load-more-wrap" id="sos-cat-more-wrap" hidden><button class="btn ghost" id="sos-cat-more">Показать ещё</button></div>
+    </div>
+  </section>
+
+  <!-- ================= КАЛЬКУЛЯТОР ================= -->
+  <section class="view" id="view-calc">
+    <div class="calc-layout">
+      <div class="panel calc-panel">
+        <div class="panel-title big">Калькулятор товара</div>
+        <p class="panel-sub">Выбери товар из каталога — посчитаем стоимость нужного количества с учётом фасовки.</p>
+        <div class="field">
+          <label>Товар</label>
+          <div class="combo" id="calc-combo">
+            <div class="search-box">
+              <svg class="ic"><use href="#i-search"/></svg>
+              <input type="text" id="calc-product-input" placeholder="Начни вводить название…" autocomplete="off">
+            </div>
+            <div class="combo-list" id="calc-combo-list" hidden></div>
+          </div>
+        </div>
+        <div id="calc-product-picked" hidden></div>
+        <div id="calc-form" hidden>
+          <div class="calc-modes" id="calc-modes"></div>
+          <div class="field" id="calc-qty-field">
+            <label id="calc-qty-label">Количество</label>
+            <div class="qty-row">
+              <button class="step-btn" id="calc-minus" type="button"><svg class="ic"><use href="#i-minus"/></svg></button>
+              <input type="number" id="calc-qty" class="num-input" min="0" step="any" value="1">
+              <span class="unit-tag" id="calc-qty-unit"></span>
+              <button class="step-btn" id="calc-plus" type="button"><svg class="ic"><use href="#i-plus"/></svg></button>
+            </div>
+            <div class="quick-chips" id="calc-quick"></div>
+          </div>
+          <div class="calc-result" id="calc-result">
+            <div class="calc-formula" id="calc-formula"></div>
+            <div class="calc-total-row"><span>Итого</span><b id="calc-total">0,00 р.</b></div>
+            <div class="calc-extra" id="calc-extra"></div>
+          </div>
+          <button class="btn primary wide" id="calc-add-cart" type="button"><svg class="ic"><use href="#i-cart"/></svg> Добавить в корзину</button>
+        </div>
+      </div>
+
+      <div class="panel calc-panel">
+        <div class="panel-title big">Быстрый расчёт</div>
+        <p class="panel-sub">Для любой цены: товар за штуку или за килограмм — без привязки к каталогу.</p>
+        <div class="segmented wide" id="quick-mode">
+          <button data-mode="pcs" class="active">За штуку</button>
+          <button data-mode="kg">За килограмм</button>
+        </div>
+        <div class="field-row">
+          <div class="field">
+            <label id="quick-price-label">Цена за штуку, р.</label>
+            <input type="number" id="quick-price" class="text-input" min="0" step="0.01" placeholder="0,00" inputmode="decimal">
+          </div>
+          <div class="field">
+            <label id="quick-qty-label">Количество, шт.</label>
+            <input type="number" id="quick-qty" class="text-input" min="0" step="any" placeholder="0" inputmode="decimal">
+          </div>
+        </div>
+        <div class="calc-result">
+          <div class="calc-formula" id="quick-formula">Введи цену и количество.</div>
+          <div class="calc-total-row"><span>Итого</span><b id="quick-total">0,00 р.</b></div>
+        </div>
+        <div class="divider"></div>
+        <div class="panel-title">Перевести цену</div>
+        <div class="field-row">
+          <div class="field">
+            <label>Цена за упаковку, р.</label>
+            <input type="number" id="conv-price" class="text-input" min="0" step="0.01" placeholder="0,00" inputmode="decimal">
+          </div>
+          <div class="field">
+            <label>Вес упаковки</label>
+            <div class="input-suffix">
+              <input type="number" id="conv-weight" class="text-input" min="0" step="any" placeholder="например, 450">
+              <span>г</span>
+            </div>
+          </div>
+        </div>
+        <div class="calc-result small">
+          <div class="calc-formula" id="conv-result">Укажи цену и вес упаковки — покажу цену за 100 г и за кг.</div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= КОРЗИНА ================= -->
+  <section class="view" id="view-cart">
+    <div class="cart-layout">
+      <div class="cart-main panel">
+        <div class="cart-head">
+          <div>
+            <div class="panel-title big">Список покупок</div>
+            <div class="panel-sub" id="cart-subtitle">Грошык, пр-т Октября, 26</div>
+          </div>
+          <div class="cart-head-actions">
+            <button class="btn ghost sm" id="btn-print"><svg class="ic"><use href="#i-print"/></svg> Печать</button>
+            <button class="btn ghost sm" id="btn-copy"><svg class="ic"><use href="#i-copy"/></svg> Скопировать</button>
+            <button class="btn ghost sm danger" id="btn-clear-cart"><svg class="ic"><use href="#i-trash"/></svg> Очистить</button>
+          </div>
+        </div>
+        <div id="cart-empty" class="empty" hidden>
+          <div class="empty-title">Корзина пуста</div>
+          <div class="empty-sub">Добавляй товары из каталога или готовое меню — итог посчитается сам.</div>
+          <button class="btn primary" data-goto="catalog">В каталог</button>
+        </div>
+        <div class="cart-table" id="cart-table">
+          <div class="cart-row cart-row-head">
+            <div>Товар</div><div>Цена</div><div>Количество</div><div class="ta-right">Сумма</div><div></div>
+          </div>
+          <div id="cart-rows"></div>
+        </div>
+        <div class="cart-add-manual">
+          <div class="panel-title">Добавить позицию вручную</div>
+          <div class="manual-row">
+            <input type="text" id="m-name" class="text-input grow" placeholder="Название (например, «Проезд» или товар без цены)">
+            <input type="number" id="m-price" class="text-input w-price" placeholder="Цена, р." min="0" step="0.01">
+            <select id="m-unit" class="select w-unit"><option value="pcs">шт</option><option value="kg">кг</option></select>
+            <input type="number" id="m-qty" class="text-input w-qty" placeholder="Кол-во" min="0" step="any" value="1">
+            <button class="btn" id="m-add" type="button">Добавить</button>
+          </div>
+        </div>
+      </div>
+
+      <aside class="cart-side">
+        <div class="panel total-panel">
+          <div class="panel-title">Итого</div>
+          <div class="total-line"><span>Позиций</span><span id="t-positions">0</span></div>
+          <div class="total-line"><span>Вес весовых товаров</span><span id="t-weight">0 г</span></div>
+          <div class="total-big"><span>Сумма</span><b id="t-sum">0,00 р.</b></div>
+          <div class="budget-block">
+            <label for="budget-input">Бюджет на закупку, р.</label>
+            <input type="number" id="budget-input" class="text-input" min="0" step="1" placeholder="например, 100">
+            <div class="budget-bar"><div class="budget-fill" id="budget-fill"></div></div>
+            <div class="budget-note" id="budget-note">Введи бюджет — покажу, сколько останется или не хватит.</div>
+          </div>
+        </div>
+        <div class="panel hint-panel">
+          <div class="panel-title">Подсказка</div>
+          <p>Цены берутся из каталога приложения «Мой Грошык» и сохраняются на этом компьютере. На кассе возможны отличия — особенно на весовой товар и акции.</p>
+        </div>
+      </aside>
+    </div>
+  </section>
+
+  <!-- ================= МЕНЮ ================= -->
+  <section class="view" id="view-menu">
+    <div class="menu-head panel">
+      <div>
+        <div class="panel-title big">Новогоднее меню</div>
+        <p class="panel-sub">Типовой стол на Новый год. Продукты подбираются из каталога автоматически по лучшей цене; любой ингредиент можно заменить.</p>
+      </div>
+      <div class="menu-controls">
+        <div class="field persons-field">
+          <label for="menu-persons">Человек за столом</label>
+          <div class="qty-row">
+            <button class="step-btn" id="menu-persons-minus" type="button"><svg class="ic"><use href="#i-minus"/></svg></button>
+            <input type="number" id="menu-persons" class="num-input" min="2" max="12" step="1" value="6">
+            <button class="step-btn" id="menu-persons-plus" type="button"><svg class="ic"><use href="#i-plus"/></svg></button>
+          </div>
+        </div>
+        <div class="menu-total-box">
+          <span>Меню обойдётся в</span>
+          <b id="menu-total">—</b>
+        </div>
+        <button class="btn primary" id="menu-to-cart" type="button"><svg class="ic"><use href="#i-cart"/></svg> Добавить меню в корзину</button>
+      </div>
+    </div>
+    <div id="menu-dishes" class="menu-dishes"></div>
+    <div class="menu-footnote" id="menu-footnote"></div>
+  </section>
+</main>
+
+<footer class="wrap footer">
+  <div id="footer-text">Каталог «Грошык» · данные из приложения «Мой Грошык»</div>
+  <div class="muted">Сайт работает локально, ничего не отправляет в сеть. Цены — справочные.</div>
+</footer>
+
+<div id="modal-root" hidden>
+  <div class="modal-backdrop" id="modal-backdrop"></div>
+  <div class="modal" id="modal" role="dialog" aria-modal="true">
+    <button class="modal-close" id="modal-close" aria-label="Закрыть"><svg class="ic"><use href="#i-close"/></svg></button>
+    <div id="modal-content"></div>
+  </div>
+</div>
+<div id="toast-root"></div>
+
+<script src="data/catalog.js"></script>
+<script src="assets/search.js"></script>
+<script src="assets/app.js"></script>
+</body>
+</html>
