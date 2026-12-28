@@ -318,8 +318,19 @@ def parse_coupons_page(html):
     return {"periodRaw": period_raw, "period": translate_period(period_raw), "items": items}
 
 
+COUPONS_CACHE_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "coupons_cache.json")
+
+
 def load_prev_coupons():
-    """Прошлые купоны из data/catalog.js — на случай, если сайт временно недоступен."""
+    """Прошлые купоны: сначала tools/coupons_cache.json (его обновляет ПК и коммитит в репозиторий),
+    затем data/catalog.js — на случай, если сайт groshyk.by временно недоступен или заблокирован по IP."""
+    if os.path.isfile(COUPONS_CACHE_FILE):
+        try:
+            d = json.load(open(COUPONS_CACHE_FILE, encoding="utf-8"))
+            if d.get("items"):
+                return d
+        except Exception:
+            pass
     if not os.path.isfile(DATA_FILE):
         return None
     try:
@@ -330,6 +341,16 @@ def load_prev_coupons():
     except Exception:
         pass
     return None
+
+
+def save_coupons_cache(coupons):
+    try:
+        tmp = COUPONS_CACHE_FILE + ".tmp"
+        with open(tmp, "w", encoding="utf-8", newline="\n") as f:
+            json.dump(coupons, f, ensure_ascii=False, separators=(",", ":"))
+        os.replace(tmp, COUPONS_CACHE_FILE)
+    except OSError:
+        pass
 
 
 # ------------------------------------------------------------------ акции Копеечки и Соседей
@@ -920,19 +941,27 @@ def main():
                 "catalogPrice": matched["price"] if matched else None,
             }
             cp_items.append(item)
-        coupons = {
-            "updatedAt": now.isoformat(timespec="seconds"),
-            "source": COUPON_URL,
-            "periodRaw": cparsed["periodRaw"],
-            "period": cparsed["period"],
-            "items": cp_items,
-        }
-        log(f"      купонов: {len(cp_items)}; из них есть в каталоге: {sum(1 for x in cp_items if x['productId'])}")
-        if cparsed["period"]:
-            log(f"      период (как на сайте): {cparsed['period']}")
+        prev_coupons = load_prev_coupons() or {}
+        prev_items = prev_coupons.get("items") or []
+        if not cp_items and prev_items:
+            # страница отдала заглушку/пустой шаблон (бывает с зарубежных IP) — не затираем прошлые купоны
+            coupons = prev_coupons
+            log(f"      на странице 0 купонов (получено {len(cpage)} символов: {cpage[:90]!r}); оставляю прошлые: {len(prev_items)}")
+        else:
+            coupons = {
+                "updatedAt": now.isoformat(timespec="seconds"),
+                "source": COUPON_URL,
+                "periodRaw": cparsed["periodRaw"],
+                "period": cparsed["period"],
+                "items": cp_items,
+            }
+            log(f"      купонов: {len(cp_items)}; из них есть в каталоге: {sum(1 for x in cp_items if x['productId'])}")
+            if cparsed["period"]:
+                log(f"      период (как на сайте): {cparsed['period']}")
     except Exception as e:  # noqa
         coupons = load_prev_coupons() or {"updatedAt": None, "source": COUPON_URL, "period": "", "periodRaw": "", "items": []}
         log(f"      НЕ УДАЛОСЬ обновить купоны ({e}); оставляю прошлые: {len(coupons.get('items') or [])}")
+    save_coupons_cache(coupons)
 
     # 6. акции Копеечки и Соседей
     log("[6/6] Акции Копеечки и Соседей…")

@@ -2,25 +2,27 @@
 
 Личный сайт-справочник по магазину **«Грошык», Гомель, пр-т Октября, 26**, плюс вкладки с акциями **«Копеечки»** и **«Соседей»**.
 
-- **Всегда онлайн:** сайт опубликован на бесплатном хостинге **Cloudflare Pages** — `https://groshyk-gomel.pages.dev`. Открывается с телефона и любого ПК в любое время, **даже когда этот компьютер выключен**; на телефоне можно добавить на главный экран (PWA-иконка «Г»).
-- **Данные обновляются сами:** пока ПК включён — задача Планировщика Windows при входе в систему и каждые 4 часа запускает синк и публикацию; плюс GitHub Actions в облаке (каждые 4 часа) — обновляет цены и публикует, даже если ПК выключен.
-- **Локально:** можно по-прежнему открыть `index.html` двойным кликом или поднять `start_server.bat` (локальный мини-сервер с кнопкой «Обновить сейчас»).
+- **Всегда онлайн:** сайт опубликован на **GitHub Pages** — `https://vittpikun-cloud.github.io/`. Открывается с телефона и любого ПК в любое время, **даже когда этот компьютер выключен**; на телефоне можно добавить на главный экран (PWA-иконка «Г»). GitHub Pages доступен с белорусских провайдеров (в отличие от `*.pages.dev`, который у местных DNS заблокирован).
+- **Данные обновляются сами:** GitHub Actions в облаке каждые 4 часа (и по кнопке) синкает цены/акции и публикует сайт — ПК для этого не нужен. Пока ПК включён, задача Планировщика Windows при входе и каждые 4 часа тоже обновляет локальные данные и запускает облачную сборку.
+- **Локально:** можно по-прежнему открыть `index.html` двойным кликом или поднять `start_server.bat` (локальный мини-сервер с кнопкой ⟳ «Обновить сейчас»).
 
 ## Запуск
 
-- **Просто открыть:** `https://groshyk-gomel.pages.dev` (или `index.html` на этом ПК).
-- **Локальный сервер на ПК:** двойной клик по `start_server.bat` → `http://localhost:8080/` (и адрес в домашней сети, например `http://192.168.x.x:8080/` для телефона по Wi-Fi). В шапке появится кнопка ⟳ «Обновить сейчас» (работает только с этого ПК: синк + публикация, ~2–3 минуты).
+- **Просто открыть:** `https://vittpikun-cloud.github.io/` (или `index.html` на этом ПК).
+- **Локальный сервер на ПК:** двойной клик по `start_server.bat` → `http://localhost:8080/` (и адрес вида `http://192.168.x.x:8080/` для телефона по домашнему Wi-Fi). В шапке появится кнопка ⟳: синк локально + запуск облачной публикации (~4 минуты до появления на сайте; работает только с этого ПК).
 
 ## Как обновляются данные
 
 ```
 API «Мой Грошык» + groshyk.by/coupon + kopeechka.by + sosedi.by
-        │  tools/sync.py  (каждые 4 часа: Планировщик Windows / GitHub Actions)
+        │  tools/sync.py  (GitHub Actions каждые 4 часа; Планировщик Windows — когда ПК включён)
         ▼
 data/catalog.js + data/status.json + data/leaflets/*.jpg
-        │  tools/publish.py  (Cloudflare Pages Direct Upload через REST API)
+        │  tools/publish.py --status-only + --stage _site (версионированный catalog.<версия>.js)
         ▼
-https://groshyk-gomel.pages.dev  ← телефон, ПК, любое устройство, 24/7
+GitHub Actions: upload-pages-artifact → deploy-pages
+        ▼
+https://vittpikun-cloud.github.io/  ← телефон, ПК, любое устройство, 24/7
 ```
 
 Что делает `tools/sync.py`:
@@ -34,18 +36,19 @@ https://groshyk-gomel.pages.dev  ← телефон, ПК, любое устро
 При сбое любого блока (каталог, купоны, Копеечка, Соседи) остаются прошлые данные этого блока; при отсутствии интернета автообновление тихо пропускается.
 
 Что делает `tools/publish.py`:
-- пишет `data/status.json` (версия, время синка и публикации, счётчики, изменения);
-- проверяет/создаёт проект Cloudflare Pages, получает upload-token, догружает на CDN только изменившиеся файлы (хэш MD5, `check-missing` → `upload` → `upsert-hashes`), создаёт деплой с `manifest`, `_headers` и ждёт успешной сборки;
-- на хостинг уходят только `index.html`, `manifest.json`, `icons/`, `assets/`, `data/`, `_headers` — `tools/`, `*.bat`, README и секреты не публикуются;
-- `_headers` выключает кэш для `data/*` и `index.html`, чтобы новая публикация подхватывалась сразу.
+- `--status-only` — пишет `data/status.json` (версия, время синка и публикации, счётчики, изменения);
+- `--stage DIR` — собирает папку сайта для GitHub Pages: `index.html`, `manifest.json`, `icons/`, `assets/`, `data/` (`catalog.js` → `catalog.<версия>.js`, ссылки в `index.html` и версии CSS/JS обновляются, чтобы кэш GitHub Pages не отдавал старые данные);
+- без флагов (с ПК) — пишет статус и запускает облачную сборку `workflow_dispatch` через GitHub API (токен из `gh auth token` или `GH_TOKEN`/`GITHUB_TOKEN`);
+- `--cloudflare` — необязательный запасной прямой деплой на Cloudflare Pages (нужны `account_id`/`api_token` Cloudflare; Direct Upload через REST API, без Node);
+- на хостинг уходят только `index.html`, `manifest.json`, `icons/`, `assets/`, `data/` — `tools/`, `*.bat`, README, `.github` и секреты не публикуются.
 
 ## Скрипты и флаги
 
 Windows (из папки сайта, или двойным кликом):
 ```
 start_server.bat      локальный сервер на :8080 + кнопка ⟳ «Обновить сейчас» в шапке
-publish.bat           опубликовать текущие данные на Cloudflare Pages (без синка)
-update.bat            синк + публикация (полное ручное обновление)
+publish.bat           запустить облачную сборку (status + GitHub Actions; ~4 мин до сайта)
+update.bat            синк локально + запуск облачной сборки
 install_task.bat      заново зарегистрировать задачу Планировщика «Groshyk Auto Publish»
 ```
 Python:
@@ -54,44 +57,52 @@ python tools\sync.py                  # синк всего (~2 мин)
 python tools\sync.py --partners       # только акции Копеечки и Соседей (~30 с)
 python tools\sync.py --full           # перекачать карточки всех товаров
 python tools\sync.py --no-details     # только список товаров и цен
-python tools\publish.py               # публикация на Cloudflare Pages
-python tools\publish.py --dry-run     # показать, что будет загружено, без сети
-python tools\auto_publish.py          # синк + публикация + логи (так работает Планировщик и облако)
-python tools\auto_publish.py --partners  # только партнёры + публикация
+python tools\publish.py               # status.json + запуск облачной сборки
+python tools\publish.py --status-only # только записать data/status.json
+python tools\publish.py --stage _site # собрать папку для GitHub Pages
+python tools\publish.py --dry-run     # показать, что будет опубликовано
+python tools\publish.py --cloudflare  # запасной прямой деплой на Cloudflare Pages
+python tools\auto_publish.py          # синк + запуск облачной сборки + логи (Планировщик)
+python tools\auto_publish.py --no-publish  # только синк локально
 python tools\server.py --port 8080    # локальный сервер
 ```
-Нужны Python 3.9+, `curl.exe` (Windows 10/11) и для листовки — `pymupdf` (`pip install pymupdf`). Остальное — стандартная библиотека.
+Нужны Python 3.9+, `curl.exe` (Windows 10/11), для листовки — `pymupdf` (`pip install pymupdf`), для запуска облачной сборки с ПК — GitHub CLI (`gh`, авторизован; или переменная `GH_TOKEN`). Остальное — стандартная библиотека.
 
-## Настройка Cloudflare (один раз)
+## Настройка (один раз)
 
-1. Бесплатный аккаунт Cloudflare (карта не нужна), проект Pages создаётся автоматически при первой публикации.
-2. API-токен: `dash.cloudflare.com` → My Profile → API Tokens → Create Token → **Create Custom Token** → Permissions: **Account → Cloudflare Pages → Edit**.
-3. Account ID — на главной Cloudflare (правая колонка).
-4. Файл `tools/publish_config.json` (в `.gitignore`, в сайт не попадает):
+- Репозиторий: `https://github.com/vittpikun-cloud/vittpikun-cloud.github.io` (публичный — иначе GitHub Pages недоступен на бесплатном тарифе; секретов в нём нет). Pages включён с источником **GitHub Actions**.
+- Файл `tools/publish_config.json` (в `.gitignore`, в сайт не попадает):
 ```json
 {
-  "account_id": "…",
-  "api_token": "…",
   "project_name": "groshyk-gomel",
   "branch": "main",
-  "site_url": "https://groshyk-gomel.pages.dev"
+  "site_url": "https://vittpikun-cloud.github.io/",
+  "github_repo": "vittpikun-cloud/vittpikun-cloud.github.io",
+  "workflow": "sync.yml"
 }
 ```
-В GitHub Actions те же значения заданы секретами репозитория `CF_ACCOUNT_ID` и `CF_API_TOKEN`.
+- Запасной Cloudflare (не используется по умолчанию, `*.pages.dev` заблокирован местными DNS; проект `groshyk-gomel` создан): при необходимости добавь в конфиг `account_id`, `api_token` и запускай `publish.py --cloudflare`. Свой домен на Cloudflare Pages убрал бы блокировку.
 
-## Облачное обновление без ПК (GitHub Actions)
+## Облачное обновление (GitHub Actions)
 
-Репозиторий (private) содержит сайт и скрипты; workflow `.github/workflows/sync.yml` каждые 4 часа (и по кнопке) запускает `python tools/auto_publish.py --trigger CLOUD` на `ubuntu-latest`: ставит `pymupdf`, поднимает кэш `tools/details_cache.json` (actions/cache), синкает и публикует на Cloudflare Pages. Секреты — только в настройках репозитория. Свежесть данных не зависит от включённого ПК; локальный ПК дублирует обновление, когда включён (два источника пишут один и тот же сайт, конфликтов нет — последняя публикация побеждает).
+`.github/workflows/sync.yml`: каждые 4 часа (`cron: '17 */4 * * *'`) и по кнопке (Actions → Run workflow / `gh workflow run sync.yml`):
+1. checkout, Python 3.12, `pip install pymupdf`, кэш `tools/details_cache.json` (actions/cache);
+2. `python tools/sync.py`;
+3. `python tools/publish.py --status-only --trigger CLOUD` и `python tools/publish.py --stage _site`;
+4. heartbeat-коммит `heartbeat.txt` (чтобы GitHub не отключал расписание после 60 дней без активности);
+5. `actions/upload-pages-artifact` → job `deploy`: `actions/deploy-pages` (права: `contents: write`, `pages: write`, `id-token: write`).
+
+Секреты репозитория `CF_ACCOUNT_ID`/`CF_API_TOKEN` больше не обязательны (остались от запасного варианта). Свежесть данных не зависит от включённого ПК. Публичный репозиторий даёт неограниченные минуты Actions.
 
 ## Планировщик Windows
 
-Задача **«Groshyk Auto Publish»** (регистрируется `install_task.bat`): триггеры — при входе в систему и каждые 4 часа, `StartWhenAvailable` (пропущенные запуски выполняются при включении ПК), запуск скрыто через `pythonw.exe tools\auto_publish.py --trigger AUTO`, рабочая папка — папка сайта. Логи: `tools/auto_publish.log`, итоги — `tools/last_sync.json` и `tools/last_publish.json`. Удалить: `Unregister-ScheduledTask -TaskName "Groshyk Auto Publish"`.
+Задача **«Groshyk Auto Publish»** (`install_task.bat`): триггеры — при входе в систему и каждые 4 часа, `StartWhenAvailable` (пропущенные запуски выполняются при включении ПК), скрытый запуск `pythonw.exe tools\auto_publish.py --trigger AUTO`, рабочая папка — папка сайта. Логи: `tools/auto_publish.log`, итоги — `tools/last_sync.json`, `tools/last_publish.json`. Удалить: `Unregister-ScheduledTask -TaskName "Groshyk Auto Publish"`.
 
 ## Статус и автообновление в браузере
 
-- В шапке: «Каталог от ДД.ММ, ЧЧ:ММ · N тов. · опубл. ДД.ММ, ЧЧ:ММ» (время публикации на Cloudflare), в футере — та же информация.
-- Страница раз в минуту проверяет `data/status.json`. Если вышла новая публикация: в фоне (когда вкладка неактивна) страница сама перезагружается с сохранением прокрутки; на виду появляется зелёная кнопка **«Есть обновление»** — поиск и открытые окна не сбрасываются, пока не нажмёшь.
-- На локальном сервере (`localhost`) дополнительно есть кнопка ⟳: запускает синк + публикацию и показывает прогресс в шапке; при ошибке — окно с хвостом лога. С других устройств эндпоинт `/api/refresh` отвечает 403.
+- В шапке: «Каталог от ДД.ММ, ЧЧ:ММ · N тов. · опубл. ДД.ММ, ЧЧ:ММ» (время публикации), та же информация в футере.
+- Страница раз в минуту проверяет `data/status.json` (с обходом кэша). Если вышла новая публикация: в фоне (вкладка неактивна) страница сама перезагружается с сохранением прокрутки; на виду появляется зелёная кнопка **«Есть обновление»** — поиск и открытые окна не сбрасываются. При клике страница перезагружается с `?v=<версия>`, чтобы сразу получить свежий HTML и свежий `catalog.<версия>.js` в обход кэша GitHub Pages (до 10 минут).
+- На локальном сервере (`localhost`) дополнительно есть кнопка ⟳: синк + запуск облачной сборки с показом прогресса в шапке; при ошибке — окно с хвостом лога. С других устройств `/api/refresh` отвечает 403.
 
 ## Что умеет сайт
 
@@ -117,13 +128,15 @@ groshyk/
   data/leaflets/kopeechka_*.jpg                 страницы листовки (sync.py + pymupdf)
   update.bat, publish.bat, start_server.bat, install_task.bat
   tools/sync.py                                 загрузчик данных
-  tools/publish.py                              публикация на Cloudflare Pages (REST API)
-  tools/auto_publish.py                         синк + публикация + логи
+  tools/publish.py                              status.json, staging для Pages, workflow_dispatch, (Cloudflare)
+  tools/auto_publish.py                         синк + запуск облачной сборки + логи
   tools/server.py                               локальный сервер + /api/status, /api/refresh
   tools/install_task.ps1                        регистрация задачи Планировщика
   tools/details_cache.json                      кэш карточек товаров
-  tools/publish_config.json                     токен Cloudflare (не коммитится)
-  .github/workflows/sync.yml                    облачное обновление (GitHub Actions)
+  tools/publish_config.json                     настройки публикации (не коммитится)
+  tools/auto_publish.log, last_*.json, server.log  локальные логи (не коммитятся)
+  .github/workflows/sync.yml                    облачное обновление + деплой GitHub Pages
+  heartbeat.txt                                 отметка активности для расписания (обновляется workflow)
 ```
 
 ## Про цены и данные
@@ -132,6 +145,6 @@ groshyk/
 - В API нет штрихкодов. API неофициальный — при обновлении приложения может понадобиться правка `tools/sync.py`.
 - Купоны берутся с публичной страницы `groshyk.by/coupon/`; активируются в приложении «Мой Грошык» (раздел «Купоны и промокоды»). Период показывается как на странице (на 28.12.2026 там указано «с 23 ноября по 6 декабря» — дату на сайте ещё не обновили). Из 9 купонов 7 есть в каталоге по артикулу, 2 позиции добавляются по данным страницы.
 - Копеечка (`kopeechka.by/promotions`, ООО «Доброном»): онлайн-каталога с ценами нет, листовка в PDF — картинки без текстового слоя; сайт показывает страницы как есть. Картинки акций Копеечки грузятся с её сайта.
-- Соседи (`sosedi.by`, ООО «Либретик»): акции и цены общесетевые (не привязаны к адресу), наличие проверяй в магазине (пр-т Октября, 41); картинки товаров и постеры грузятся с `sosedi.by`. На 28.12.2026 — 156 товаров акционного каталога (13 страниц по 12).
+- Соседи (`sosedi.by`, ООО «Либретик»): акции и цены общесетевые (не привязаны к адресу), наличие проверяй в магазине (пр-т Октября, 41); картинки товаров и постеры грузятся с `sosedi.by`. На 28.12.2026 — 144–156 товаров акционного каталога (12 на страницу).
 - Вкладки партнёров справочные: без добавления в корзину «Грошыка» и без расчёта меню.
 - Ассортимент приложения не всегда полный: например, яиц в каталоге сейчас нет — в меню такой ингредиент подсветится «подобрать вручную».

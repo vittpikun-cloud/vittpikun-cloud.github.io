@@ -273,6 +273,39 @@ def curl_json(method, url, token, body=None, timeout=30):
     return p.stdout.decode("utf-8", "replace").strip()
 
 
+def push_coupons_cache(cfg, token):
+    """Обновляет tools/coupons_cache.json в репозитории через GitHub Contents API (только если изменился).
+    Облачный синк не может парсить groshyk.by/coupon/ с зарубежных IP и берёт прошлые купоны из этого файла."""
+    rel = "tools/coupons_cache.json"
+    p = os.path.join(ROOT, rel)
+    if not os.path.isfile(p):
+        return False, "нет файла " + rel
+    repo = cfg.get("github_repo") or DEFAULT_REPO
+    branch = cfg.get("branch") or "main"
+    url = f"https://api.github.com/repos/{repo}/contents/{rel}"
+    raw = open(p, "rb").read()
+    b64 = base64.b64encode(raw).decode("ascii")
+    existing = curl_json("GET", url + "?ref=" + branch, token)
+    sha = None
+    try:
+        j = json.loads(existing) if existing else {}
+        if isinstance(j, dict) and j.get("sha"):
+            sha = j["sha"]
+            if j.get("content") is not None:
+                cur = base64.b64decode(j["content"]).decode("utf-8", "replace")
+                if cur == raw.decode("utf-8", "replace"):
+                    return True, "без изменений"
+    except Exception:
+        pass
+    body = {"message": "chore: update coupons cache (PC sync)", "content": b64, "branch": branch}
+    if sha:
+        body["sha"] = sha
+    out = curl_json("PUT", url, token, body=body)
+    if out and '"content"' in out and '"sha"' in out:
+        return True, "обновлён в репозитории"
+    return False, (out or "пустой ответ GitHub API")[:200]
+
+
 def trigger_cloud_build(cfg, trigger):
     """Запускает workflow_dispatch для workflow из конфига. Возвращает (ok, сообщение)."""
     repo = cfg.get("github_repo") or DEFAULT_REPO
@@ -498,7 +531,14 @@ def main():
         log("dry-run: ничего не отправлено.")
         return 0
 
-    # с ПК: status.json уже записан; запускаем облачную сборку (sync + stage + deploy в GitHub Actions)
+    # с ПК: status.json уже записан; обновляем кэш купонов в репо (если изменился) и запускаем облачную сборку
+    tok = gh_token()
+    if tok:
+        try:
+            okc, msgc = push_coupons_cache(cfg, tok)
+            log(f"      кэш купонов: {msgc}")
+        except Exception as e:  # noqa
+            log(f"      кэш купонов не обновлён ({e})")
     ok, msg = trigger_cloud_build(cfg, trigger)
     if ok:
         log(f"      облачная сборка запущена: {msg}")
