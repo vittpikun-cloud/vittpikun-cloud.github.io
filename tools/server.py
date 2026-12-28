@@ -2,9 +2,9 @@
 """
 Локальный мини-сервер «Грошык» (стандартная библиотека Python, без зависимостей).
 Нужен для: просмотра сайта на этом ПК и в домашней сети, кнопки «Обновить сейчас»
-(синк + публикация на Cloudflare Pages), статуса в реальном времени.
+(синк локально + запуск облачной публикации на GitHub Pages), статуса в реальном времени.
 
-Постоянный доступ из интернета обеспечивает не он, а Cloudflare Pages (см. publish.py);
+Постоянный доступ из интернета обеспечивает не он, а GitHub Pages (см. publish.py);
 локальный сервер полезен, пока ПК включён: мгновенное обновление данных и LAN-адрес.
 
 Запуск:  python tools/server.py [--port 8080] [--host 0.0.0.0]
@@ -83,12 +83,12 @@ def publish_configured():
     if os.environ.get("CF_API_TOKEN") and os.environ.get("CF_ACCOUNT_ID"):
         return True
     cfg = read_json(CONFIG_FILE) or {}
-    return bool(cfg.get("api_token") and cfg.get("account_id"))
+    return bool(cfg.get("github_repo") or (cfg.get("api_token") and cfg.get("account_id")))
 
 
 def site_url():
     cfg = read_json(CONFIG_FILE) or {}
-    return cfg.get("site_url") or "https://groshyk-gomel.pages.dev"
+    return cfg.get("site_url") or "https://vittpikun-cloud.github.io/"
 
 
 def append_job_line(line):
@@ -131,13 +131,13 @@ def job_worker(mode):
             append_job_line(f"[{now_iso()}] синк готов; публикация пропущена — не настроен tools/publish_config.json")
             ok = True
         else:
-            append_job_line(f"[{now_iso()}] старт: публикация на Cloudflare Pages")
+            append_job_line(f"[{now_iso()}] статус и запуск облачной сборки (GitHub Actions)")
             rc = run_child("publish.py", ["--trigger", "MANUAL"])
             if rc == 0:
                 ok = True
-                append_job_line(f"[{now_iso()}] готово: данные опубликованы")
+                append_job_line(f"[{now_iso()}] готово: облачная сборка запущена, обновление появится на сайте через ~4 минуты")
             else:
-                append_job_line(f"[{now_iso()}] публикация завершилась с ошибкой (код {rc})")
+                append_job_line(f"[{now_iso()}] запуск публикации завершился с ошибкой (код {rc})")
     except Exception as e:  # noqa
         append_job_line(f"[{now_iso()}] исключение: {e}")
     finally:
@@ -344,7 +344,7 @@ def main():
     print(f"  на этом ПК:     http://localhost:{args.port}/", flush=True)
     for ip in lan_ips():
         print(f"  в домашней сети: http://{ip}:{args.port}/", flush=True)
-    print(f"  всегда онлайн:   {site_url()}  (Cloudflare Pages, ПК для просмотра не нужен)", flush=True)
+    print(f"  всегда онлайн:   {site_url()}  (GitHub Pages, ПК для просмотра не нужен)", flush=True)
     if not publish_configured():
         print("  (!) tools/publish_config.json не настроен — кнопка «Обновить» только обновит локальные данные.", flush=True)
     print("  кнопка «Обновить сейчас» в шапке сайта доступна только с этого ПК (localhost).", flush=True)

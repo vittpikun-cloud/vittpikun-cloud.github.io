@@ -2,21 +2,23 @@ name: Groshyk — облачное обновление и публикация
 
 on:
   schedule:
-    # каждые 4 часа (время UTC); при желании можно поменять интервал
+    # каждые 4 часа (время UTC)
     - cron: '17 */4 * * *'
   workflow_dispatch: {}
 
 permissions:
-  contents: read
+  contents: write
+  pages: write
+  id-token: write
 
 concurrency:
-  group: groshyk-sync
+  group: groshyk-pages
   cancel-in-progress: false
 
 jobs:
-  update-and-publish:
+  build:
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
 
@@ -35,9 +37,36 @@ jobs:
           restore-keys: |
             details-cache-
 
-      - name: Синк + публикация на Cloudflare Pages
-        env:
-          CF_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID }}
-          CF_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
-          CF_PAGES_PROJECT: groshyk-gomel
-        run: python tools/auto_publish.py --trigger CLOUD
+      - name: Синк каталога, купонов и акций
+        run: python tools/sync.py
+
+      - name: Статус и сборка _site
+        run: |
+          python tools/publish.py --status-only --trigger CLOUD
+          python tools/publish.py --stage _site
+
+      - name: Heartbeat (чтобы GitHub не отключал расписание после 60 дней без коммитов)
+        run: |
+          date -u +"%Y-%m-%dT%H:%M:%SZ" > heartbeat.txt
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add heartbeat.txt
+          git diff --cached --quiet || git commit -m "chore: heartbeat [skip ci]"
+          git push
+
+      - uses: actions/configure-pages@v5
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4

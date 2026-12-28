@@ -9,13 +9,12 @@ python tools\sync.py
 if errorlevel 1 goto syncerr
 if exist "tools\publish_config.json" (
   echo.
-  echo Publishing to Cloudflare Pages...
+  echo Triggering cloud build on GitHub Pages...
   python tools\publish.py --trigger MANUAL
   if errorlevel 1 goto puberr
 ) else (
   echo.
   echo [!] tools\publish_config.json not found - only local data updated.
-  echo     Create it to publish the site to Cloudflare Pages (see README.md).
 )
 echo.
 echo Done. Open index.html and press F5.

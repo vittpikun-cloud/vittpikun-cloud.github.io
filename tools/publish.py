@@ -1,28 +1,39 @@
 # -*- coding: utf-8 -*-
 """
-Публикация сайта «Грошык» на Cloudflare Pages (Direct Upload через REST API, без Node и wrangler).
-Работает на стандартной библиотеке Python + curl.exe (Windows) / curl (Linux).
+Публикация сайта «Грошык» на GitHub Pages (плюс запасной вариант — Cloudflare Pages).
 
-Настройка: файл tools/publish_config.json
+Как это работает:
+  • GitHub Actions (.github/workflows/sync.yml) каждые 4 часа (и по кнопке) запускает sync.py,
+    затем `publish.py --status-only` и `publish.py --stage _site` — готовит папку сайта:
+    версионирует data/catalog.js (catalog.<версия>.js) и переписывает ссылки в index.html,
+    чтобы новые данные не залипали в кэше GitHub Pages; artifacts/deploy-pages выкладывает _site.
+  • С ПК этот же скрипт (без флагов) пишет data/status.json и запускает облачную сборку
+    workflow_dispatch через GitHub API (токен из GH_TOKEN/GITHUB_TOKEN или `gh auth token`).
+  • `--cloudflare` — необязательный запасной прямой деплой на Cloudflare Pages (Direct Upload).
+
+Настройка: tools/publish_config.json
     {
-      "account_id": "<Account ID из Cloudflare>",
-      "api_token": "<API-токен с правом Account → Cloudflare Pages: Edit>",
       "project_name": "groshyk-gomel",
       "branch": "main",
-      "site_url": "https://groshyk-gomel.pages.dev"
+      "site_url": "https://vittpikun-cloud.github.io/",
+      "github_repo": "vittpikun-cloud/vittpikun-cloud.github.io",
+      "workflow": "sync.yml"
     }
-Переменные окружения CF_ACCOUNT_ID, CF_API_TOKEN, CF_PAGES_PROJECT перекрывают файл
-(так работает GitHub Actions: секреты не хранятся в репозитории).
 
-Запуск:  python tools/publish.py            — синк уже прошёл, публикуем сайт
-         python tools/publish.py --dry-run  — показать, что и сколько будет загружено, без сети
-         python tools/publish.py --trigger AUTO|MANUAL|CLOUD — пометка в status.json
+Запуск:
+    python tools/publish.py                        — status.json + запуск облачной сборки (с ПК)
+    python tools/publish.py --status-only          — только записать data/status.json
+    python tools/publish.py --stage _site          — собрать папку для GitHub Pages (в облаке)
+    python tools/publish.py --dry-run              — показать, что будет опубликовано
+    python tools/publish.py --cloudflare           — прямой деплой на Cloudflare Pages (нужны CF_* ключи)
 """
+import base64
 import datetime as dt
 import hashlib
 import json
 import os
 import re
+import shutil
 import subprocess
 import sys
 import time
@@ -41,15 +52,16 @@ STATUS_FILE = os.path.join(ROOT, "data", "status.json")
 CONFIG_FILE = os.path.join(TOOLS, "publish_config.json")
 LAST_PUBLISH_FILE = os.path.join(TOOLS, "last_publish.json")
 
-API_BASE = "https://api.cloudflare.com/client/v4"
-CURL = "curl.exe" if os.name == "nt" else "curl"
+DEFAULT_SITE_URL = "https://vittpikun-cloud.github.io/"
+DEFAULT_REPO = "vittpikun-cloud/vittpikun-cloud.github.io"
+DEFAULT_WORKFLOW = "sync.yml"
 
-# что попадает на сайт: только эти верхнеуровневые элементы (tools/, README, *.bat на хостинг не уходят)
+# что попадает на сайт (tools/, README, *.bat, .github на хостинг не уходят)
 INCLUDE_TOP = {"index.html", "manifest.json", "icons", "assets", "data"}
 SPECIAL_FILES = ("_headers", "_redirects")
 MAX_FILE_BYTES = 25 * 1024 * 1024
 MAX_FILES = 20000
-UPLOAD_BUCKET_BYTES = 18 * 1024 * 1024  # сырой размер файлов в одном запросе (base64 растёт на ~33%)
+UPLOAD_BUCKET_BYTES = 18 * 1024 * 1024  # для Cloudflare: сырой размер файлов в одном запросе
 
 CONTENT_TYPES = {
     ".html": "text/html; charset=utf-8",
@@ -76,7 +88,7 @@ def die(msg, code=1):
 
 
 # ------------------------------------------------------------------ конфиг
-def load_config(required=True):
+def load_config():
     cfg = {}
     if os.path.isfile(CONFIG_FILE):
         try:
@@ -87,61 +99,53 @@ def load_config(required=True):
         "account_id": os.environ.get("CF_ACCOUNT_ID"),
         "api_token": os.environ.get("CF_API_TOKEN"),
         "project_name": os.environ.get("CF_PAGES_PROJECT"),
-        "branch": os.environ.get("CF_PAGES_BRANCH"),
     }
     for k, v in env_map.items():
         if v:
             cfg[k] = v.strip()
     cfg.setdefault("project_name", "groshyk-gomel")
     cfg.setdefault("branch", "main")
-    cfg.setdefault("site_url", f"https://{cfg['project_name']}.pages.dev")
-    if required and (not cfg.get("account_id") or not cfg.get("api_token")):
-        die(
-            "нет доступа к Cloudflare. Создай файл tools/publish_config.json:\n"
-            '  {"account_id": "…", "api_token": "…", "project_name": "groshyk-gomel"}\n'
-            "Токен: dash.cloudflare.com → My Profile → API Tokens → Create Custom Token →\n"
-            "  разрешение Account → Cloudflare Pages → Edit. Account ID — на главной Cloudflare.\n"
-            "Либо запусти на сайте локальный сервер (start_server.bat) — он покажет подсказку.",
-            2,
-        )
+    cfg.setdefault("site_url", DEFAULT_SITE_URL)
+    cfg.setdefault("github_repo", os.environ.get("GITHUB_REPOSITORY") or DEFAULT_REPO)
+    cfg.setdefault("workflow", DEFAULT_WORKFLOW)
     return cfg
 
 
 # ------------------------------------------------------------------ файлы сайта
-def collect_files():
-    """[(rel_path, abs_path, size, md5hex, content_type)] для публикации."""
-    out = []
+def collect_files(with_content=True, only_rel=None):
+    """Список файлов сайта. only_rel — ограничить набор (например, без data/status.json до его записи)."""
+    paths = []
     for top in sorted(INCLUDE_TOP):
         p = os.path.join(ROOT, top)
         if os.path.isfile(p):
-            out.append(p)
+            paths.append(p)
         elif os.path.isdir(p):
             for dirpath, dirnames, filenames in os.walk(p):
                 dirnames[:] = sorted(d for d in dirnames if not d.startswith(".") and d != "__pycache__")
                 for fn in sorted(filenames):
                     if fn.startswith(".") or fn.endswith(".tmp"):
                         continue
-                    out.append(os.path.join(dirpath, fn))
-    for sp in SPECIAL_FILES:
-        p = os.path.join(ROOT, sp)
-        if os.path.isfile(p):
-            out.append(p)
+                    paths.append(os.path.join(dirpath, fn))
+    if only_rel is None:
+        for sp in SPECIAL_FILES:
+            p = os.path.join(ROOT, sp)
+            if os.path.isfile(p):
+                paths.append(p)
     files = []
-    for p in out:
+    for p in paths:
         rel = os.path.relpath(p, ROOT).replace("\\", "/")
-        data = open(p, "rb").read()
+        if only_rel is not None and rel not in only_rel:
+            continue
         ext = os.path.splitext(rel)[1].lower()
         ctype = CONTENT_TYPES.get(ext, "application/octet-stream")
         if rel == "manifest.json":
             ctype = "application/manifest+json; charset=utf-8"
-        files.append({
-            "rel": rel,
-            "abs": p,
-            "size": len(data),
-            "hash": hashlib.md5(data).hexdigest(),  # 32 hex — формат ключа ассета в Pages API
-            "ctype": ctype,
-            "data": data,
-        })
+        entry = {"rel": rel, "abs": p, "size": os.path.getsize(p), "ctype": ctype}
+        if with_content:
+            data = open(p, "rb").read()
+            entry["data"] = data
+            entry["hash"] = hashlib.md5(data).hexdigest()
+        files.append(entry)
     return files
 
 
@@ -159,8 +163,7 @@ def load_catalog_data():
         return {}
 
 
-def build_status(trigger, cfg=None):
-    cfg = cfg or {}
+def build_status(trigger, cfg):
     data = load_catalog_data()
     meta = data.get("meta") or {}
     partners = data.get("partners") or {}
@@ -174,7 +177,7 @@ def build_status(trigger, cfg=None):
         "partnersUpdatedAt": partners.get("updatedAt"),
         "trigger": trigger,
         "origin": "cloud" if os.environ.get("GITHUB_ACTIONS") else "pc",
-        "siteUrl": cfg.get("site_url") or "https://groshyk-gomel.pages.dev",
+        "siteUrl": cfg.get("site_url") or DEFAULT_SITE_URL,
         "counts": {
             "products": meta.get("count") or len(data.get("products") or []),
             "categories": len(data.get("categories") or []),
@@ -190,7 +193,7 @@ def build_status(trigger, cfg=None):
     }
 
 
-def write_status_file(trigger, cfg=None):
+def write_status_file(trigger, cfg):
     st = build_status(trigger, cfg)
     os.makedirs(os.path.dirname(STATUS_FILE), exist_ok=True)
     tmp = STATUS_FILE + ".tmp"
@@ -201,26 +204,92 @@ def write_status_file(trigger, cfg=None):
 
 
 def write_last_publish(payload):
-    os.makedirs(TOOLS, exist_ok=True)
-    tmp = LAST_PUBLISH_FILE + ".tmp"
-    with open(tmp, "w", encoding="utf-8", newline="\n") as f:
-        json.dump(payload, f, ensure_ascii=False, indent=1)
-    os.replace(tmp, LAST_PUBLISH_FILE)
+    try:
+        os.makedirs(TOOLS, exist_ok=True)
+        tmp = LAST_PUBLISH_FILE + ".tmp"
+        with open(tmp, "w", encoding="utf-8", newline="\n") as f:
+            json.dump(payload, f, ensure_ascii=False, indent=1)
+        os.replace(tmp, LAST_PUBLISH_FILE)
+    except OSError:
+        pass
 
 
-# ------------------------------------------------------------------ HTTP (curl)
-def curl_raw(method, url, headers=None, data=None, timeout=180):
-    cmd = [CURL, "-s", "-S", "--max-time", str(timeout), "-X", method, url]
-    for h in headers or []:
-        cmd += ["-H", h]
-    if data is not None:
-        cmd += ["--data-binary", "@-"]
-    p = subprocess.run(cmd, input=data, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
-    return p.stdout, p.stderr.decode("utf-8", "replace").strip()
+# ------------------------------------------------------------------ staging для GitHub Pages
+def prepare_stage(stage_dir, status):
+    """Собирает папку для выкладки: catalog.js версионируется, ссылки в index.html обновляются."""
+    version = status["version"]
+    if os.path.isdir(stage_dir):
+        shutil.rmtree(stage_dir)
+    os.makedirs(stage_dir, exist_ok=True)
+    files = collect_files(with_content=False)
+    files = [f for f in files if f["rel"] not in SPECIAL_FILES]
+    catalog_name = f"data/catalog.{version}.js"
+    manifest = {}
+    for f in files:
+        rel = f["rel"]
+        dst_rel = catalog_name if rel == "data/catalog.js" else rel
+        dst = os.path.join(stage_dir, dst_rel.replace("/", os.sep))
+        os.makedirs(os.path.dirname(dst), exist_ok=True)
+        if rel == "index.html":
+            html = open(f["abs"], encoding="utf-8").read()
+            html = html.replace('src="data/catalog.js"', f'src="{catalog_name}"')
+            html = html.replace('href="assets/styles.css"', f'href="assets/styles.css?v={version}"')
+            html = html.replace('src="assets/search.js"', f'src="assets/search.js?v={version}"')
+            html = html.replace('src="assets/app.js"', f'src="assets/app.js?v={version}"')
+            with open(dst, "w", encoding="utf-8", newline="\n") as out:
+                out.write(html)
+        else:
+            shutil.copyfile(f["abs"], dst)
+        manifest["/" + dst_rel] = f["size"]
+    return manifest, version, catalog_name
 
 
+# ------------------------------------------------------------------ GitHub: запуск облачной сборки
+def gh_token():
+    for key in ("GH_TOKEN", "GITHUB_TOKEN"):
+        v = os.environ.get(key)
+        if v and v.strip():
+            return v.strip()
+    try:
+        p = subprocess.run(["gh", "auth", "token"], stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=10)
+        if p.returncode == 0:
+            tok = p.stdout.decode("utf-8", "replace").strip()
+            if tok:
+                return tok
+    except Exception:  # noqa
+        pass
+    return None
+
+
+def curl_json(method, url, token, body=None, timeout=30):
+    cmd = ["curl.exe" if os.name == "nt" else "curl", "-s", "-S", "--max-time", str(timeout), "-X", method, url,
+           "-H", "Authorization: Bearer " + token, "-H", "Accept: application/vnd.github+json",
+           "-H", "X-GitHub-Api-Version: 2022-11-28"]
+    payload = None
+    if body is not None:
+        payload = json.dumps(body).encode("utf-8")
+        cmd += ["-H", "Content-Type: application/json", "--data-binary", "@-"]
+    p = subprocess.run(cmd, input=payload if payload is not None else b"", stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+    return p.stdout.decode("utf-8", "replace").strip()
+
+
+def trigger_cloud_build(cfg, trigger):
+    """Запускает workflow_dispatch для workflow из конфига. Возвращает (ok, сообщение)."""
+    repo = cfg.get("github_repo") or DEFAULT_REPO
+    wf = cfg.get("workflow") or DEFAULT_WORKFLOW
+    ref = cfg.get("branch") or "main"
+    tok = gh_token()
+    if not tok:
+        return False, "нет токена GitHub (gh auth login или переменная GH_TOKEN)"
+    url = f"https://api.github.com/repos/{repo}/actions/workflows/{wf}/dispatches"
+    out = curl_json("POST", url, tok, body={"ref": ref})
+    if out:
+        return False, f"GitHub API ответил: {out[:240]}"
+    return True, f"workflow_dispatch {repo}/{wf}@{ref}"
+
+
+# ------------------------------------------------------------------ Cloudflare Direct Upload (запасной вариант)
 def cf_request(method, url, headers=None, json_body=None, data=None, ctype=None, timeout=180, retries=3):
-    """Запрос к API; возвращает (ok, result, errors, http_hint)."""
     hdrs = list(headers or [])
     payload = data
     if json_body is not None:
@@ -228,12 +297,18 @@ def cf_request(method, url, headers=None, json_body=None, data=None, ctype=None,
         hdrs.append("Content-Type: application/json")
     elif ctype:
         hdrs.append("Content-Type: " + ctype)
+    cmd_base = ["curl.exe" if os.name == "nt" else "curl", "-s", "-S", "--max-time", str(timeout), "-X", method, url]
+    for h in hdrs:
+        cmd_base += ["-H", h]
     last = "нет ответа"
     for attempt in range(retries):
-        raw, err = curl_raw(method, url, hdrs, payload, timeout=timeout)
-        txt = raw.decode("utf-8", "replace").strip()
+        cmd = list(cmd_base)
+        if payload is not None:
+            cmd += ["--data-binary", "@-"]
+        p = subprocess.run(cmd, input=payload, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+        txt = p.stdout.decode("utf-8", "replace").strip()
         if not txt:
-            last = err or "пустой ответ"
+            last = p.stderr.decode("utf-8", "replace").strip() or "пустой ответ"
             time.sleep(1.2 * (attempt + 1))
             continue
         try:
@@ -246,60 +321,59 @@ def cf_request(method, url, headers=None, json_body=None, data=None, ctype=None,
             return True, j.get("result"), [], ""
         errs = j.get("errors") or []
         msg = "; ".join(f"{e.get('code')}: {e.get('message')}" for e in errs if isinstance(e, dict)) or txt[:200]
-        codes = [e.get("code") for e in errs if isinstance(e, dict)]
-        if any(c in (8000007, 10000, 8000000) for c in codes) and attempt < retries - 1:
-            last = msg
-            time.sleep(1.5 * (attempt + 1))
-            continue
         return False, None, errs, msg
     return False, None, [], last
 
 
-# ------------------------------------------------------------------ публикация
-def api_headers(cfg):
-    return ["Authorization: Bearer " + cfg["api_token"]]
-
-
-def ensure_project(cfg):
-    acc, proj = cfg["account_id"], cfg["project_name"]
-    ok, res, errs, msg = cf_request("GET", f"{API_BASE}/accounts/{acc}/pages/projects/{proj}", api_headers(cfg))
-    if ok:
-        return res
-    codes = [e.get("code") for e in (errs or []) if isinstance(e, dict)]
-    if 8000007 in codes:  # проекта ещё нет — создаём
-        log(f"      проекта «{proj}» нет — создаю…")
-        ok, res, errs, msg = cf_request(
-            "POST", f"{API_BASE}/accounts/{acc}/pages/projects", api_headers(cfg),
-            json_body={"name": proj, "production_branch": cfg["branch"]},
-        )
-        if not ok:
-            raise RuntimeError("не удалось создать проект Pages: " + msg)
-        return res
-    raise RuntimeError("не удалось прочитать проект Pages: " + msg)
-
-
-def upload_assets(cfg, files, jwt):
-    """check-missing → upload недостающих батчами → upsert-hashes. Возвращает число загруженных файлов."""
+def cloudflare_deploy(cfg, trigger):
+    """Прямой деплой на Cloudflare Pages (нужны account_id и api_token в конфиге или CF_* в окружении)."""
+    API = "https://api.cloudflare.com/client/v4"
+    acc, tok = cfg.get("account_id"), cfg.get("api_token")
+    if not acc or not tok:
+        die("для --cloudflare нужны account_id и api_token Cloudflare (в tools/publish_config.json или CF_ACCOUNT_ID/CF_API_TOKEN)")
+    proj = cfg["project_name"]
+    auth = ["Authorization: Bearer " + tok]
+    log("  [1/5] Проект Pages…")
+    ok, res, errs, msg = cf_request("GET", f"{API}/accounts/{acc}/pages/projects/{proj}", auth)
+    if not ok:
+        codes = [e.get("code") for e in (errs or []) if isinstance(e, dict)]
+        if 8000007 in codes:
+            log(f"      проекта «{proj}» нет — создаю…")
+            ok, res, errs, msg = cf_request("POST", f"{API}/accounts/{acc}/pages/projects", auth,
+                                            json_body={"name": proj, "production_branch": cfg["branch"]})
+            if not ok:
+                raise RuntimeError("не удалось создать проект Pages: " + msg)
+        else:
+            raise RuntimeError("не удалось прочитать проект Pages: " + msg)
+    log(f"      проект: {res.get('name')} · адрес: https://{res.get('subdomain') or proj + '.pages.dev'}")
+    log("  [2/5] Токен загрузки…")
+    ok, res, errs, msg = cf_request("GET", f"{API}/accounts/{acc}/pages/projects/{proj}/upload-token", auth)
+    if not ok or not (res or {}).get("jwt"):
+        raise RuntimeError("не удалось получить upload-token: " + msg)
+    jwt = res["jwt"]
+    files = collect_files(with_content=True)
+    total = sum(f["size"] for f in files)
+    if len(files) > MAX_FILES:
+        die(f"файлов {len(files)} > лимита Cloudflare Pages ({MAX_FILES})")
+    for f in files:
+        if f["size"] > MAX_FILE_BYTES:
+            die(f"файл {f['rel']} больше 25 МБ")
+    log("  [3/5] Загрузка файлов на CDN…")
     unique = {}
     for f in files:
+        if f["rel"] in SPECIAL_FILES:
+            continue
         unique.setdefault(f["hash"], f)
     all_hashes = list(unique.keys())
-    auth = ["Authorization: Bearer " + jwt]
-
-    ok, missing, errs, msg = cf_request("POST", f"{API_BASE}/pages/assets/check-missing", auth, json_body={"hashes": all_hashes})
+    jwt_auth = ["Authorization: Bearer " + jwt]
+    ok, missing, _, msg = cf_request("POST", f"{API}/pages/assets/check-missing", jwt_auth, json_body={"hashes": all_hashes})
     if not ok:
-        # не критично: если check-missing недоступен — грузим всё
-        log(f"      check-missing не ответил ({msg}); загружаю все файлы заново")
         missing = all_hashes
-    missing_set = set(missing or [])
-    to_upload = [f for f in unique.values() if f["hash"] in missing_set]
+    to_upload = [f for f in unique.values() if f["hash"] in set(missing or [])]
     to_upload.sort(key=lambda f: -f["size"])
     skipped = len(unique) - len(to_upload)
     log(f"      файлов: {len(files)} (уникальных {len(unique)}), уже на CDN: {skipped}, к загрузке: {len(to_upload)}")
-
-    # упаковка в корзины ограниченного размера
-    buckets = []
-    cur, cur_size = [], 0
+    buckets, cur, cur_size = [], [], 0
     for f in to_upload:
         if cur and cur_size + f["size"] > UPLOAD_BUCKET_BYTES:
             buckets.append(cur)
@@ -308,191 +382,143 @@ def upload_assets(cfg, files, jwt):
         cur_size += f["size"]
     if cur:
         buckets.append(cur)
-
     uploaded = 0
     for bi, bucket in enumerate(buckets, 1):
-        import base64
-        payload = [
-            {
-                "key": f["hash"],
-                "value": base64.b64encode(f["data"]).decode("ascii"),
-                "metadata": {"contentType": f["ctype"]},
-                "base64": True,
-            }
-            for f in bucket
-        ]
-        mb = sum(f["size"] for f in bucket) / 1048576
-        log(f"      загрузка {bi}/{len(buckets)}: {len(bucket)} файл(ов), {mb:.1f} МБ…")
-        ok, res, errs, msg = cf_request("POST", f"{API_BASE}/pages/assets/upload", auth, json_body=payload, timeout=300)
+        payload = [{"key": f["hash"], "value": base64.b64encode(f["data"]).decode("ascii"),
+                    "metadata": {"contentType": f["ctype"]}, "base64": True} for f in bucket]
+        log(f"      загрузка {bi}/{len(buckets)}: {len(bucket)} файл(ов), {sum(f['size'] for f in bucket) / 1048576:.1f} МБ…")
+        ok, res, errs, msg = cf_request("POST", f"{API}/pages/assets/upload", jwt_auth, json_body=payload, timeout=300)
         if not ok:
             raise RuntimeError("не удалось загрузить файлы: " + msg)
         bad = (res or {}).get("unsuccessful_keys") or []
         if bad:
             raise RuntimeError(f"Cloudflare не принял {len(bad)} файл(ов): {bad[:3]}")
         uploaded += len(bucket)
-
-    # регистрируем хэши, чтобы в следующий раз не грузить их заново
-    ok, _, _, msg = cf_request("POST", f"{API_BASE}/pages/assets/upsert-hashes", auth, json_body={"hashes": all_hashes})
-    if not ok:
-        log(f"      предупреждение: upsert-hashes не сработал ({msg}); на скорость следующей загрузки это не влияет критично")
-    return uploaded, skipped
-
-
-def build_multipart(fields, file_fields):
+    cf_request("POST", f"{API}/pages/assets/upsert-hashes", jwt_auth, json_body={"hashes": all_hashes})
+    log("  [4/5] Создание деплоя…")
+    manifest = {"/" + f["rel"]: f["hash"] for f in files if f["rel"] not in SPECIAL_FILES}
+    fields = [("manifest", json.dumps(manifest, ensure_ascii=True, separators=(",", ":"))), ("branch", cfg["branch"]),
+              ("commit_message", f"groshyk publish: {trigger} {dt.datetime.now().strftime('%Y-%m-%d %H:%M')}")]
+    file_fields = [(sp, sp, open(os.path.join(ROOT, sp), "rb").read(), "text/plain; charset=utf-8")
+                   for sp in SPECIAL_FILES if os.path.isfile(os.path.join(ROOT, sp))]
     boundary = "----GroshykBoundary" + uuid.uuid4().hex
     chunks = []
     for name, value in fields:
-        chunks.append(
-            (f"--{boundary}\r\nContent-Disposition: form-data; name=\"{name}\"\r\n\r\n{value}\r\n").encode("utf-8")
-        )
+        chunks.append(f"--{boundary}\r\nContent-Disposition: form-data; name=\"{name}\"\r\n\r\n{value}\r\n".encode("utf-8"))
     for name, filename, content, ctype in file_fields:
-        head = (
-            f"--{boundary}\r\nContent-Disposition: form-data; name=\"{name}\"; filename=\"{filename}\"\r\n"
-            f"Content-Type: {ctype}\r\n\r\n"
-        ).encode("utf-8")
-        chunks.append(head + content + b"\r\n")
+        chunks.append((f"--{boundary}\r\nContent-Disposition: form-data; name=\"{name}\"; filename=\"{filename}\"\r\nContent-Type: {ctype}\r\n\r\n").encode("utf-8") + content + b"\r\n")
     chunks.append(f"--{boundary}--\r\n".encode("utf-8"))
-    return b"".join(chunks), f"multipart/form-data; boundary={boundary}"
-
-
-def create_deployment(cfg, files, trigger):
-    acc, proj = cfg["account_id"], cfg["project_name"]
-    manifest = {}
-    for f in files:
-        if f["rel"] in SPECIAL_FILES:
-            continue
-        manifest["/" + f["rel"]] = f["hash"]
-    fields = [
-        ("manifest", json.dumps(manifest, ensure_ascii=True, separators=(",", ":"))),
-        ("branch", cfg["branch"]),
-        ("commit_message", f"groshyk publish: {trigger} {dt.datetime.now().strftime('%Y-%m-%d %H:%M')}".encode("ascii", "replace").decode("ascii")),
-    ]
-    file_fields = []
-    for sp in SPECIAL_FILES:
-        p = os.path.join(ROOT, sp)
-        if os.path.isfile(p):
-            file_fields.append((sp, sp, open(p, "rb").read(), "text/plain; charset=utf-8"))
-    body, ctype = build_multipart(fields, file_fields)
-    url = f"{API_BASE}/accounts/{acc}/pages/projects/{proj}/deployments"
-    ok, res, errs, msg = cf_request("POST", url, api_headers(cfg), data=body, ctype=ctype, timeout=180, retries=2)
+    ok, dep, errs, msg = cf_request("POST", f"{API}/accounts/{acc}/pages/projects/{proj}/deployments", auth,
+                                    data=b"".join(chunks), ctype="multipart/form-data; boundary=" + boundary, retries=2)
     if not ok:
         raise RuntimeError("не удалось создать деплой: " + msg)
-    return res
-
-
-def wait_deployment(cfg, dep_id):
-    acc, proj = cfg["account_id"], cfg["project_name"]
-    url = f"{API_BASE}/accounts/{acc}/pages/projects/{proj}/deployments/{dep_id}"
-    stage = None
+    dep_id = dep.get("id")
+    log(f"      деплой {dep_id}: {dep.get('url')}")
+    log("  [5/5] Ожидание сборки…")
+    final = None
     for attempt in range(20):
         time.sleep(min(1 + attempt, 4))
-        ok, res, _, msg = cf_request("GET", url, api_headers(cfg))
-        if not ok:
-            continue
-        stage = res.get("latest_stage") or {}
-        if stage.get("name") == "deploy" and stage.get("status") in ("success", "failure"):
-            return res
-    return None
+        ok, res, _, _ = cf_request("GET", f"{API}/accounts/{acc}/pages/projects/{proj}/deployments/{dep_id}", auth)
+        if ok and (res.get("latest_stage") or {}).get("name") == "deploy" and (res.get("latest_stage") or {}).get("status") in ("success", "failure"):
+            final = res
+            break
+    if not final or (final.get("latest_stage") or {}).get("status") != "success":
+        raise RuntimeError("деплой Cloudflare не завершился успехом")
+    payload = {"ok": True, "at": dt.datetime.now().astimezone().isoformat(timespec="seconds"),
+               "url": final.get("url") or dep.get("url"), "siteUrl": cfg["site_url"],
+               "files": len(files), "uploaded": uploaded, "skipped": skipped, "trigger": trigger}
+    write_last_publish(payload)
+    log("")
+    log("ОПУБЛИКОВАНО на Cloudflare Pages:")
+    log(f"  сайт:    {cfg['site_url']}  (если pages.dev недоступен у провайдера — используй GitHub Pages)")
+    log(f"  деплой:  {payload['url']}")
+    log(f"  файлы:   {len(files)} (загружено {uploaded}, уже было на CDN {skipped})")
+    return 0
 
 
+# ------------------------------------------------------------------ main
 def main():
     args = sys.argv[1:]
     dry_run = "--dry-run" in args
-    trigger = "MANUAL"
+    status_only = "--status-only" in args
+    use_cf = "--cloudflare" in args
+    stage_dir = None
+    if "--stage" in args:
+        i = args.index("--stage")
+        if i + 1 >= len(args):
+            die("--stage требует путь к папке, например: publish.py --stage _site")
+        stage_dir = args[i + 1]
+    trigger = "CLOUD" if os.environ.get("GITHUB_ACTIONS") else "MANUAL"
     if "--trigger" in args:
         i = args.index("--trigger")
         if i + 1 < len(args):
-            trigger = args[i + 1].strip().upper() or "MANUAL"
-    elif os.environ.get("GITHUB_ACTIONS"):
-        trigger = "CLOUD"
+            trigger = args[i + 1].strip().upper() or trigger
 
-    log("=" * 62)
-    log("ГРОШЫК · публикация на Cloudflare Pages" + ("  (dry-run)" if dry_run else ""))
-    log("=" * 62)
-    t0 = time.time()
+    cfg = load_config()
 
-    cfg = load_config(required=not dry_run)
-    if dry_run and (not cfg.get("account_id") or not cfg.get("api_token")):
-        log(f"  проект: {cfg['project_name']} → {cfg['site_url']}  (учётные данные не заданы — только оценка файлов)")
+    if status_only or stage_dir or use_cf:
+        log("=" * 62)
+        log("ГРОШЫК · публикация" + ("  [Cloudflare]" if use_cf else "") + (f"  [stage: {stage_dir}]" if stage_dir else ""))
+        log("=" * 62)
+    else:
+        log("=" * 62)
+        log("ГРОШЫК · запуск облачной публикации (GitHub Actions)")
+        log("=" * 62)
 
-    if not dry_run:
-        status = write_status_file(trigger, cfg)
-        log(f"      status.json: версия {status['version']}, товаров {status['counts']['products']}, купонов {status['counts']['coupons']}")
-    files = collect_files()
-    total = sum(f["size"] for f in files)
-    if len(files) > MAX_FILES:
-        die(f"файлов {len(files)} > лимита Cloudflare Pages ({MAX_FILES})")
-    for f in files:
-        if f["size"] > MAX_FILE_BYTES:
-            die(f"файл {f['rel']} больше 25 МБ ({f['size'] / 1048576:.1f} МБ)")
-    log(f"      к публикации: {len(files)} файлов, {total / 1048576:.2f} МБ")
+    status = write_status_file(trigger, cfg)
+
+    if status_only:
+        log(f"      status.json: версия {status['version']}, товаров {status['counts']['products']}, "
+            f"купонов {status['counts']['coupons']}, акций Копеечки {status['counts']['kopPromos']}, "
+            f"Соседей {status['counts']['sosediCatalog']} тов.")
+        return 0
+
+    if stage_dir:
+        manifest, version, catalog_name = prepare_stage(stage_dir, status)
+        total = sum(manifest.values())
+        log(f"      _site: {len(manifest)} файлов, {total / 1048576:.2f} МБ; каталог → {catalog_name}")
+        log(f"      версия {version}; адрес сайта: {cfg['site_url']}")
+        return 0
+
+    if use_cf:
+        try:
+            return cloudflare_deploy(cfg, trigger)
+        except Exception as e:  # noqa
+            write_last_publish({"ok": False, "at": dt.datetime.now().astimezone().isoformat(timespec="seconds"), "error": str(e)})
+            log("ОШИБКА: " + str(e))
+            return 1
+
     if dry_run:
+        files = collect_files(with_content=False)
+        total = sum(f["size"] for f in files)
+        log(f"      к публикации: {len(files)} файлов, {total / 1048576:.2f} МБ")
         for f in sorted(files, key=lambda x: -x["size"])[:12]:
             log(f"        {f['size'] / 1024:9.1f} КБ  {f['rel']}")
-        log(f"      проект: {cfg['project_name']} → {cfg['site_url']}")
+        log(f"      сайт: {cfg['site_url']} · репозиторий: {cfg['github_repo']} · workflow: {cfg['workflow']}")
         log("dry-run: ничего не отправлено.")
-        return
+        return 0
 
-    log("  [1/5] Проект Pages…")
-    project = ensure_project(cfg)
-    sub = project.get("subdomain") or f"{cfg['project_name']}.pages.dev"
-    log(f"      проект: {project.get('name')} · адрес: https://{sub}")
-
-    log("  [2/5] Токен загрузки…")
-    acc, proj = cfg["account_id"], cfg["project_name"]
-    ok, res, errs, msg = cf_request("GET", f"{API_BASE}/accounts/{acc}/pages/projects/{proj}/upload-token", api_headers(cfg))
-    if not ok or not (res or {}).get("jwt"):
-        raise RuntimeError("не удалось получить upload-token: " + msg)
-    jwt = res["jwt"]
-
-    log("  [3/5] Загрузка файлов на CDN…")
-    uploaded, skipped = upload_assets(cfg, files, jwt)
-
-    log("  [4/5] Создание деплоя…")
-    dep = create_deployment(cfg, files, trigger)
-    dep_id = dep.get("id")
-    log(f"      деплой {dep_id}: {dep.get('url')}")
-
-    log("  [5/5] Ожидание сборки на стороне Cloudflare…")
-    final = wait_deployment(cfg, dep_id)
-    if final is None:
-        raise RuntimeError("не дождались статуса деплоя (проверь в панели Cloudflare)")
-    stage = final.get("latest_stage") or {}
-    if stage.get("status") != "success":
-        raise RuntimeError("деплой завершился ошибкой: " + json.dumps(stage, ensure_ascii=False))
-    site_url = cfg["site_url"]
-    payload = {
-        "ok": True,
-        "publishedAt": dt.datetime.now().astimezone().isoformat(timespec="seconds"),
-        "deploymentId": dep_id,
-        "url": final.get("url") or dep.get("url"),
-        "siteUrl": site_url,
-        "trigger": trigger,
-        "files": len(files),
-        "uploaded": uploaded,
-        "skipped": skipped,
-        "bytes": total,
-        "seconds": round(time.time() - t0, 1),
-    }
-    write_last_publish(payload)
-    log("")
-    log("ОПУБЛИКОВАНО:")
-    log(f"  сайт:       {site_url}")
-    log(f"  деплой:     {payload['url']}")
-    log(f"  файлы:      {len(files)} (загружено {uploaded}, уже было на CDN {skipped}), {total / 1048576:.2f} МБ")
-    log(f"  время:      {payload['seconds']} c")
-    log("Открой сайт на телефоне или ПК — обновление уже на CDN.")
+    # с ПК: status.json уже записан; запускаем облачную сборку (sync + stage + deploy в GitHub Actions)
+    ok, msg = trigger_cloud_build(cfg, trigger)
+    if ok:
+        log(f"      облачная сборка запущена: {msg}")
+        log(f"      через ~4 минуты обновление появится на {cfg['site_url']}")
+        write_last_publish({"ok": True, "at": dt.datetime.now().astimezone().isoformat(timespec="seconds"),
+                            "trigger": trigger, "mode": "github-workflow", "siteUrl": cfg["site_url"], "detail": msg})
+        return 0
+    log(f"      облачная сборка НЕ запущена: {msg}")
+    log("      локальные данные и data/status.json обновлены; сайт обновится по расписанию GitHub Actions (каждые 4 часа).")
+    write_last_publish({"ok": False, "at": dt.datetime.now().astimezone().isoformat(timespec="seconds"),
+                        "trigger": trigger, "mode": "github-workflow", "error": msg})
+    return 0
 
 
 if __name__ == "__main__":
     try:
-        main()
+        sys.exit(main() or 0)
     except SystemExit:
         raise
     except Exception as e:  # noqa
-        try:
-            write_last_publish({"ok": False, "at": dt.datetime.now().astimezone().isoformat(timespec="seconds"), "error": str(e)})
-        except Exception:  # noqa
-            pass
+        write_last_publish({"ok": False, "at": dt.datetime.now().astimezone().isoformat(timespec="seconds"), "error": str(e)})
         log("ОШИБКА: " + str(e))
         sys.exit(1)

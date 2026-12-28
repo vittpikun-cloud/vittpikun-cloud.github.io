@@ -1,16 +1,16 @@
 # -*- coding: utf-8 -*-
 """
-Автообновление сайта: синк данных + публикация на Cloudflare Pages.
-Запускается Планировщиком Windows (при входе и каждые 4 часа, см. install_task.bat)
-или GitHub Actions (--trigger CLOUD).
+Автообновление сайта на этом ПК: синк данных + запуск облачной публикации на GitHub Pages
+(workflow_dispatch через GitHub API, облако само синкает и выкладывает сайт).
+Запускается Планировщиком Windows (при входе и каждые 4 часа, см. install_task.bat).
 
-    python tools/auto_publish.py                 # полный синк + публикация
+    python tools/auto_publish.py                 # полный синк + запуск облачной сборки
     python tools/auto_publish.py --partners      # только акции Копеечки и Соседей + публикация
     python tools/auto_publish.py --no-publish    # только синк, без публикации
-    python tools/auto_publish.py --trigger CLOUD
+    python tools/auto_publish.py --trigger MANUAL
 
 Логи: tools/auto_publish.log (ротация при > 1 МБ), итог последнего запуска — tools/last_sync.json.
-Если интернета нет — тихо выходит (код 0), сайт продолжает работать на Cloudflare с прошлыми данными.
+Если интернета нет — тихо выходит (код 0): сайт на GitHub Pages продолжает работать с прошлыми данными.
 """
 import datetime as dt
 import json
@@ -150,11 +150,16 @@ def main():
     tail = [ln for ln in out.splitlines() if ln.strip()][-18:]
     write_log([f"[{stamp()}] publish.py: код {code}, {secs:.0f} c"] + tail)
     if code != 0:
-        write_log([f"[{stamp()}] ПУБЛИКАЦИЯ НЕ УДАЛАСЬ (сайт остался на прошлом деплое; данные локально обновлены)"])
+        write_log([f"[{stamp()}] ЗАПУСК ПУБЛИКАЦИИ НЕ УДАЛСЯ (данные локально обновлены; сайт обновится по расписанию GitHub Actions)"])
         return 1
     try:
         pub = json.load(open(LAST_PUBLISH_FILE, encoding="utf-8"))
-        write_log([f"[{stamp()}] ГОТОВО: {pub.get('siteUrl')} · файлов {pub.get('files')}, из них новых {pub.get('uploaded')} · {time.time() - t_start:.0f} c"])
+        if pub.get("mode") == "github-workflow" and pub.get("ok"):
+            write_log([f"[{stamp()}] ГОТОВО: облачная сборка запущена ({pub.get('detail')}); {time.time() - t_start:.0f} c"])
+        elif pub.get("ok"):
+            write_log([f"[{stamp()}] ГОТОВО: {pub.get('siteUrl')} · {time.time() - t_start:.0f} c"])
+        else:
+            write_log([f"[{stamp()}] ЛОКАЛЬНЫЙ СИНК ГОТОВ, облачная сборка не запущена: {pub.get('error')} · {time.time() - t_start:.0f} c"])
     except Exception:  # noqa
         write_log([f"[{stamp()}] ГОТОВО за {time.time() - t_start:.0f} c"])
     return 0

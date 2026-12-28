@@ -1485,20 +1485,20 @@
     const gen = META.generatedAt ? new Date(META.generatedAt) : null;
     const genTxt = gen && !isNaN(gen) ? gen.toLocaleString('ru-RU', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '—';
     const st = LIVE.status;
-    const site = (st && st.siteUrl) || 'https://groshyk-gomel.pages.dev';
+    const site = (st && st.siteUrl) || 'https://vittpikun-cloud.github.io/';
     const pubTxt = st && st.publishedAt ? new Date(st.publishedAt).toLocaleString('ru-RU', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : null;
     openModal(`<div class="help-h">Как обновляются данные</div>
-      <p class="help-p">Сайт опубликован на Cloudflare Pages: <a href="${esc(site)}" target="_blank" rel="noopener" style="color:var(--accent-2)">${esc(site.replace(/^https?:\/\//, ''))}</a> — открывается с телефона и любого ПК в любое время, даже когда этот компьютер выключен.${pubTxt ? ` Последняя публикация: <b style="color:var(--txt)">${esc(pubTxt)}</b>.` : ''}</p>
-      <p class="help-p">Каталог в файле <b style="color:var(--txt)">data/catalog.js</b>: данные от <b style="color:var(--txt)">${genTxt}</b>${META.count ? ` · товаров: ${nf0.format(META.count)}` : ''}. Цены обновляются автоматически: Планировщик Windows запускает синк и публикацию при входе в систему и каждые 4 часа, пока ПК включён (а GitHub Actions — в облаке, даже без ПК). Пока ПК выключен, сайт показывает последние опубликованные данные.</p>
+      <p class="help-p">Сайт опубликован на GitHub Pages: <a href="${esc(site)}" target="_blank" rel="noopener" style="color:var(--accent-2)">${esc(site.replace(/^https?:\/\//, ''))}</a> — открывается с телефона и любого ПК в любое время, даже когда этот компьютер выключен.${pubTxt ? ` Последняя публикация: <b style="color:var(--txt)">${esc(pubTxt)}</b>.` : ''}</p>
+      <p class="help-p">Каталог в файле <b style="color:var(--txt)">data/catalog.js</b>: данные от <b style="color:var(--txt)">${genTxt}</b>${META.count ? ` · товаров: ${nf0.format(META.count)}` : ''}. Цены обновляются автоматически: GitHub Actions в облаке каждые 4 часа синкает данные и публикует сайт (даже без ПК); Планировщик Windows на этом ПК тоже обновляет данные и запускает облачную сборку при входе и каждые 4 часа. Пока ПК выключен, сайт показывает последние опубликованные данные.</p>
       <ol class="help-steps">
-        <li><b>Обновить вручную сейчас:</b> двойной клик по <b>publish.bat</b> в папке сайта (синк + публикация), либо запусти <b>start_server.bat</b> и нажми круглую кнопку ⟳ в шапке сайта на этом ПК.</li>
-        <li><b>Только скачать свежие данные без публикации:</b> <b>update.bat</b> (обновляет локальные файлы; опубликует их затем <b>publish.bat</b>).</li>
+        <li><b>Обновить вручную сейчас:</b> двойной клик по <b>publish.bat</b> в папке сайта (синк + запуск облачной публикации), либо запусти <b>start_server.bat</b> и нажми круглую кнопку ⟳ в шапке сайта на этом ПК. Через ~4 минуты обновление будет на сайте.</li>
+        <li><b>Только скачать свежие данные локально:</b> <b>update.bat</b> (обновляет файлы на ПК; сайт в облаке обновится по расписанию или через <b>publish.bat</b>).</li>
         <li>Если сайт открыт в браузере, он сам предложит обновиться, когда появится новая публикация.</li>
       </ol>
-      <div class="help-code">publish.bat          синк + публикация на Cloudflare Pages
+      <div class="help-code">publish.bat          синк + запуск облачной сборки (GitHub Actions)
 start_server.bat     локальный сервер + кнопка «Обновить сейчас»
 python tools\\sync.py --partners   только акции Копеечки и Соседей (~30 c)</div>
-      <p class="help-p">Страницы листовки Копеечки перерисовываются из PDF, если установлен пакет <b style="color:var(--txt)">pymupdf</b>; без него остаётся ссылка на PDF. Токен Cloudflare хранится только на этом ПК в <b style="color:var(--txt)">tools/publish_config.json</b> и в сайт не попадает.</p>
+      <p class="help-p">Страницы листовки Копеечки перерисовываются из PDF, если установлен пакет <b style="color:var(--txt)">pymupdf</b>; без него остаётся ссылка на PDF. Доступы к GitHub/Cloudflare хранятся только в секретах репозитория и в <b style="color:var(--txt)">tools/publish_config.json</b> на этом ПК и в сайт не попадают.</p>
       <p class="help-p" style="margin-bottom:0">Источники: приложение «Мой Грошык» (by.groshik.app), магазин «Грошык», Гомель, пр-т Октября, 26; купоны — groshyk.by/coupon; Копеечка — kopeechka.by/promotions; Соседи — sosedi.by. Цены справочные: на кассе и на весовых товарах возможны отличия.</p>`, true);
   }
 
@@ -1557,13 +1557,18 @@ python tools\\sync.py --partners   только акции Копеечки и �
   function markUpdateReady() {
     if (LIVE.updateReady) return;
     LIVE.updateReady = true;
-    if (document.hidden) { reloadWithScroll(); return; }
+    if (document.hidden) { reloadWithScroll(LIVE.status && LIVE.status.version); return; }
     const pill = $('#btn-update');
     if (pill) pill.hidden = false;
   }
-  function reloadWithScroll() {
+  function reloadWithScroll(version) {
     try { sessionStorage.setItem('gr_reload_scroll', JSON.stringify({ y: window.scrollY, at: Date.now() })); } catch { /* ignore */ }
-    location.reload();
+    // version в адресе сбрасывает кэш GitHub Pages (HTML и версионированный catalog.<v>.js), чтобы обновление применилось сразу
+    try {
+      const u = new URL(location.href);
+      u.searchParams.set('v', String(version || Date.now()));
+      location.replace(u.toString());
+    } catch { location.reload(); }
   }
   async function fetchPublishedStatus() {
     try {
@@ -1586,7 +1591,7 @@ python tools\\sync.py --partners   только акции Копеечки и �
       if (LIVE.local) pollLocalStatus();
     });
     const pill = $('#btn-update');
-    if (pill) pill.addEventListener('click', reloadWithScroll);
+    if (pill) pill.addEventListener('click', () => reloadWithScroll(LIVE.status && LIVE.status.version));
     // локальный сервер (только localhost / 127.0.0.1)
     const host = location.hostname;
     if (host === 'localhost' || host === '127.0.0.1' || host === '::1') initLocalServer();
@@ -1661,7 +1666,7 @@ python tools\\sync.py --partners   только акции Копеечки и �
       const job = j.job || {};
       if (job.ok) {
         toast('Данные обновлены — перезагружаю…', 'good');
-        setTimeout(reloadWithScroll, 700);
+        setTimeout(() => reloadWithScroll(Date.now()), 700);
       } else {
         const log = (job.lines || []).slice(-14).join('\n');
         openModal(`<div class="help-h" style="margin-right:34px">Обновление не удалось</div>
